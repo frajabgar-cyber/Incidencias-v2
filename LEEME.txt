@@ -1,4 +1,25 @@
 UCE ALMERÍA — INCIDENCIAS 2.0 PILOTO
-Versión de evaluación. Usar exclusivamente datos ficticios hasta completar las pruebas y la revisión de seguridad y protección de datos.
-Publicación: Settings > Pages > Deploy from a branch > main > / (root).
-Pendiente: validar GPS, PK manual, borradores, fotografías, funcionamiento sin conexión e impresión del acta en dispositivos reales.
+Versión autónoma de evaluación, sin modificar la app original.
+
+PRUEBA EN GITHUB PAGES
+1. Crear un repositorio nuevo, por ejemplo Incidencias-v2, sin sustituir el actual.
+2. Extraer el ZIP y subir los archivos de esta carpeta a la raíz del nuevo repositorio.
+3. En Settings > Pages, seleccionar Deploy from a branch, main y / (root); guardar.
+4. Abrir la dirección HTTPS que GitHub indique en Pages.
+5. En iPhone, Safari > Compartir > Añadir a pantalla de inicio. En Android, menú de Chrome > Instalar aplicación (si el navegador lo ofrece).
+6. Usar exclusivamente datos ficticios durante el piloto. Abrir la app con conexión por primera vez para instalar la caché; después probar modo avión.
+
+PRUEBAS DE ACEPTACIÓN PENDIENTES
+- Crear borrador, salir, recargar, recuperar campos y fotografías.
+- Intentar preparar un acta con campos vacíos o PK incorrecto; comprobar bloqueo.
+- Obtener GPS con y sin permisos; comprobar precisión y hora. El PK siempre se introduce manualmente.
+- Añadir varias fotos y descripciones, preparar acta e imprimir/guardar PDF; verificar que todas aparecen y la paginación es correcta. HEIC y otras imágenes dependen del soporte del navegador.
+- Exportar JSON, importar a otro navegador, comprobar duplicados y fotos.
+- Tras primera apertura online, cerrar y abrir sin cobertura, guardar borradores y preparar acta.
+- Probar actualización cambiando nombre de caché en sw.js en cada publicación.
+
+LIMITACIONES
+No se ha podido recuperar en esta sesión el código fuente de la app anterior; no hay migración de datos ni garantía de equivalencia funcional. Se han verificado sintaxis JS, referencias de archivos y estructura HTML/JSON; no ha sido posible ejecutar la prueba de navegador porque el entorno bloquea localhost. Pendientes las pruebas en dispositivos reales y de impresión.
+Almacenamiento IndexedDB local, no cifrado por la aplicación: puede perderse al limpiar datos, por política de almacenamiento o al cambiar dispositivo. Exportar copias y no abrir varias pestañas de edición a la vez. No hay servidor, sincronización, autenticación, envío, registro ni firma oficial. El PDF se obtiene mediante la opción de impresión del sistema; no se genera un archivo PDF automáticamente. Las fotos se conservan como archivos recibidos, sin certificar EXIF, autenticidad ni cadena de custodia. El enlace de mapa externo comparte las coordenadas si se abre. El documento es un parte de inspección para revisión, no una resolución sancionadora.
+Antes de usar datos reales: aprobación del entorno de alojamiento, protección de datos, seguridad, retención y custodia. Revisar catálogo y formato con responsables de la Unidad.
+Fuentes: Ley 37/2015 (https://www.boe.es/buscar/act.php?id=BOE-A-2015-10439), RD 899/2025 (https://www.boe.es/buscar/act.php?id=BOE-A-2025-20206). No se asigna automáticamente una infracción a un hecho.
