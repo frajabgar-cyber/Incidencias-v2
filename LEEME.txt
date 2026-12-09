@@ -1,0 +1,4 @@
+UCE ALMERÍA — INCIDENCIAS 2.0 PILOTO
+Versión de evaluación. Usar exclusivamente datos ficticios hasta completar las pruebas y la revisión de seguridad y protección de datos.
+Publicación: Settings > Pages > Deploy from a branch > main > / (root).
+Pendiente: validar GPS, PK manual, borradores, fotografías, funcionamiento sin conexión e impresión del acta en dispositivos reales.
