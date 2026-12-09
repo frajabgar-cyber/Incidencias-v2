@@ -29,3 +29,6 @@ Sugerencias de carreteras recuperadas de la aplicación original, no exhaustivas
 
 VERSIÓN 2.1 — SIMPLICIDAD Y UNIFORMIDAD
 Cuatro apartados: Localización, Incidencia, Fotografías y Acta. Conserva todos los campos, el formato del parte y la base de datos de 2.0. Los datos complementarios quedan plegados salvo si contienen información. Perfil local opcional para nuevas inspecciones; al guardarlo vacío se elimina. Los borradores existentes conservan su identificación. No se añade autenticación ni se envían datos a un servidor. Probar en iPhone: perfil, borrador antiguo, validación de campos plegados, fotos, PDF y modo avión. No borrar los datos del navegador para actualizar; exportar una copia antes. Las pruebas reales de dispositivo siguen pendientes.
+
+VERSIÓN 2.1.1 — FECHA DE INSPECCIÓN
+Se elimina la hora del formulario visible y del encabezado del parte ordinario. La fecha sigue siendo obligatoria. Se conserva el campo interno time (hora local inicial de alta, o valor previamente guardado) para compatibilidad con los borradores y exportaciones; no acredita el momento exacto de constatación. Si la hora resulta relevante, consignarla expresamente en la descripción de los hechos. Se mantienen los registros temporales de incorporación de fotos y GPS. Validación en móvil pendiente.
