@@ -52,6 +52,21 @@ async function lookupJSON(url,timeoutMs){
  try{const response=await fetch(url,{signal:c.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('HTTP '+response.status);return await response.json()}finally{clearTimeout(t)}
 }
 function gpsMessage(message){$('gpsStatus').textContent=message}
+function dgtInfo(data){
+ if(data?.error)return 'error API '+String(data.error.code||'desconocido');
+ if(!Array.isArray(data?.results))return 'respuesta sin resultados';
+ const v=Object.fromEntries(data.results.filter(x=>x&&typeof x.paramName==='string').map(x=>[x.paramName.toLowerCase(),x.value]));
+ if(v.info==null||String(v.info).trim()==='')return 'respuesta sin código info';
+ switch(Number(v.info)){case 0:return 'código 0: carretera o PK no interpretable ('+String(v.carretera??'—').slice(0,40)+' / '+String(v.km??'—').slice(0,25)+')';case 1:return 'código 1: coordenadas fuera de España';case 2:return 'código 2: ninguna carretera en el radio';default:return 'código '+String(v.info).slice(0,20)}
+}
+function dgtURL(g,radius,projected=false){
+ const rad=Math.PI/180,R=6378137;
+ const x=projected?R*g.lon*rad:g.lon;
+ const y=projected?R*Math.log(Math.tan(Math.PI/4+g.lat*rad/2)):g.lat;
+ const p=new URLSearchParams({X_long:x.toFixed(projected?3:6),Y_lat:y.toFixed(projected?3:6),Radio_busqueda:String(radius),Sistema_referencia:projected?'3857':'4326',f:'json'});
+ return 'https://gis.dgt.es/server/rest/services/Geoprocesos/XYaPK/GPServer/XYaPK/execute?'+p;
+}
+
 function parseRoadPoint(d,g){
  if(!d||d.type!=='portal'||d.noNumber===true||typeof d.address!=='string')return null;
  const road=d.address.trim().toUpperCase().replace(/\s*[-–]\s*/g,'-');
@@ -65,11 +80,11 @@ function parseRoadPoint(d,g){
  if(!Number.isFinite(distance)||distance>350)return null;
  return {road,pk:String(Number(d.portalNumber))+'+000',distance:Math.round(distance),town:typeof d.muni==='string'?d.muni.slice(0,100):''}
 }
-function renderGPS(){gpsMessage('');let g=current.gps;$('coords').textContent=g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · precisión estimada ±${Math.round(g.accuracy)} m · ${fmt(g.at)}`:'Sin posición registrada';$('map').hidden=!g;if(g)$('map').href=`https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`}
-$('gps').onclick=()=>{
+function renderGPS(){gpsMessage('');$('gpsWide').hidden=true;let g=current.gps;$('coords').textContent=g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · precisión estimada ±${Math.round(g.accuracy)} m · ${fmt(g.at)}`:'Sin posición registrada';$('map').hidden=!g;if(g)$('map').href=`https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`}
+function detectRoad(radius=100){
  if(!current||!navigator.geolocation){gpsMessage('GPS no disponible.');return}
  const rid=current.id,road=form.elements.namedItem('road'),pk=form.elements.namedItem('pk'),town=form.elements.namedItem('town'),source=form.elements.namedItem('pkSource');
- const initial=[road.value,pk.value,town.value,source.value];$('gps').disabled=true;gpsMessage('Obteniendo GPS…');
+ const initial=[road.value,pk.value,town.value,source.value];$('gps').disabled=true;$('gpsWide').disabled=true;$('gpsWide').hidden=true;gpsMessage('Obteniendo GPS…');
  navigator.geolocation.getCurrentPosition(async p=>{
   try{
    if(current?.id!==rid)return;
@@ -77,27 +92,33 @@ $('gps').onclick=()=>{
    current.gps=g;renderGPS();dirty();if(!await save())return;
    if(current?.id!==rid)return;
    if(!navigator.onLine){gpsMessage('GPS registrado. Sin conexión: introduce carretera y PK.');return}
-   const params=new URLSearchParams({X_long:g.lon.toFixed(6),Y_lat:g.lat.toFixed(6),Radio_busqueda:'100',Sistema_referencia:'4326',f:'json'});
    let point=null,diagnostics=[];
    gpsMessage('Consultando DGT…');
-   try{const d=await lookupJSON('https://gis.dgt.es/server/rest/services/Geoprocesos/XYaPK/GPServer/XYaPK/execute?'+params,12000);point=parseDGT(d);if(!point)diagnostics.push('DGT: sin resultado válido')}catch(e){diagnostics.push('DGT: '+(e.name==='AbortError'?'tiempo agotado':e.message.startsWith('HTTP')?e.message:'conexión no disponible'))}
+   for(const projected of [false,true]){
+    if(current?.id!==rid||current.gps!==g)return;
+    try{const d=await lookupJSON(dgtURL(g,radius,projected),12000);point=parseDGT(d);if(point)break;diagnostics.push('DGT '+(projected?'3857':'4326')+': '+dgtInfo(d))}
+    catch(e){diagnostics.push('DGT '+(projected?'3857':'4326')+': '+(e.name==='AbortError'?'tiempo agotado':e.message.startsWith('HTTP')?e.message:'conexión no disponible'))}
+   }
    if(current?.id!==rid||current.gps!==g)return;
    if(!point){
     gpsMessage('Consultando IGN…');
     try{const d=await lookupJSON('https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode?lon='+encodeURIComponent(g.lon.toFixed(6))+'&lat='+encodeURIComponent(g.lat.toFixed(6)),10000);const p=parseRoadPoint(d,g);if(p)point={...p,source:'CartoCiudad (PK próximo, sin verificar)'};else diagnostics.push('IGN: sin hito próximo')}catch(e){diagnostics.push('IGN: '+(e.name==='AbortError'?'tiempo agotado':e.message.startsWith('HTTP')?e.message:'conexión no disponible'))}
    }
    if(current?.id!==rid||current.gps!==g)return;
-   if(!point){gpsMessage('No se pudo localizar la vía. '+diagnostics.join(' · ')+'. Introduce los datos manualmente.');return}
+   if(!point){gpsMessage('Sin resultado. '+diagnostics.join(' · ')+'. Introduce carretera y PK.');$('gpsWide').hidden=radius>=500;return}
    const label=point.source.startsWith('DGT')?'DGT':'IGN';
-   const message=label+': '+point.road+' · '+point.pk+(point.distance!=null?' (hito a '+point.distance+' m)':'')+'. Comprueba la propuesta.';
+   const message=label+': '+point.road+' · '+point.pk+(point.distance!=null?' (hito a '+point.distance+' m)':'')+(radius>100?' (búsqueda hasta '+radius+' m)':'')+'. Comprueba la propuesta.';
    if([road.value,pk.value,town.value,source.value].some((v,i)=>v!==initial[i])||road.value.trim()||pk.value.trim()){gpsMessage(message+' No se sustituyen los datos existentes.');return}
+   if(radius>100&&!confirm(message+' ¿Usar esta propuesta como estimación sin verificar?')){gpsMessage(message+' No aplicada.');return}
    road.value=point.road;pk.value=point.pk;source.value=point.source;
    if(!town.value&&point.town){town.value=point.town;$('locationExtra').open=true}
    dirty();const saved=await save();if(saved&&current?.id===rid)gpsMessage(message);
   }catch(e){if(current?.id===rid)gpsMessage('No se pudo completar la localización. Introduce los datos manualmente.')}
-  finally{$('gps').disabled=false}
- },e=>{$('gps').disabled=false;if(current?.id===rid)gpsMessage('GPS no disponible: '+(e.code===1?'permiso denegado':e.code===3?'tiempo agotado':'posición no disponible')+'.')},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
-};
+  finally{$('gps').disabled=false;$('gpsWide').disabled=false}
+ },e=>{$('gps').disabled=false;$('gpsWide').disabled=false;if(current?.id===rid)gpsMessage('GPS no disponible: '+(e.code===1?'permiso denegado':e.code===3?'tiempo agotado':'posición no disponible')+'.')},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
+$('gps').onclick=()=>detectRoad(100);
+$('gpsWide').onclick=()=>detectRoad(500);
 function renderPhotos(){revoke();const root=$('photos');root.replaceChildren();for(const [i,p] of current.photos.entries()){let row=el('div',undefined,'photo'),im=el('img');im.src=objectURL(p.blob);im.alt='Fotografía '+(i+1);let details=el('div');let l=el('label','Descripción '+(i+1)),t=el('textarea');t.rows=2;t.maxLength=1000;t.value=p.caption||'';t.oninput=()=>{p.caption=t.value;dirty()};l.append(t);details.append(l,el('p',fmt(p.added),'muted'),btn('Eliminar foto',()=>{if(confirm('¿Eliminar esta fotografía?')){current.photos.splice(i,1);renderPhotos();dirty();save()}},'danger'));row.append(im,details);root.append(row)}}
 async function addPhotos(e){if(!current||busy)return;const files=Array.from(e.target.files);e.target.value='';busy=true;try{let count=0;for(const f of files){if(current.photos.length>=20){status('Límite piloto: 20 fotografías por inspección.');break}if(!f.type.startsWith('image/')||f.size>20*1024*1024){status('Se ha omitido un archivo no compatible o superior a 20 MB.');continue}current.photos.push({id:id(),name:f.name,blob:f,added:new Date().toISOString(),caption:''});count++}if(count){renderPhotos();dirty();await save()}}finally{busy=false}}
 $('camera').onchange=addPhotos;$('gallery').onchange=addPhotos;
