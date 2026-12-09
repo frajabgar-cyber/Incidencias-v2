@@ -26,3 +26,6 @@ Fuentes: Ley 37/2015 (https://www.boe.es/buscar/act.php?id=BOE-A-2015-10439), RD
 
 VERSIÓN 2.0.1
 Sugerencias de carreteras recuperadas de la aplicación original, no exhaustivas ni validadas como inventario oficial. Entrada de PK mediante coma decimal, punto decimal o formato km+metros. No cambia la base de datos ni introduce servicios externos. Pruebas de aceptación: teclado móvil, sugerencias de carretera, conversión de PK y recuperación de borradores previos. Pendiente comprobar actualización de caché en móvil.
+
+VERSIÓN 2.1 — SIMPLICIDAD Y UNIFORMIDAD
+Cuatro apartados: Localización, Incidencia, Fotografías y Acta. Conserva todos los campos, el formato del parte y la base de datos de 2.0. Los datos complementarios quedan plegados salvo si contienen información. Perfil local opcional para nuevas inspecciones; al guardarlo vacío se elimina. Los borradores existentes conservan su identificación. No se añade autenticación ni se envían datos a un servidor. Probar en iPhone: perfil, borrador antiguo, validación de campos plegados, fotos, PDF y modo avión. No borrar los datos del navegador para actualizar; exportar una copia antes. Las pruebas reales de dispositivo siguen pendientes.
