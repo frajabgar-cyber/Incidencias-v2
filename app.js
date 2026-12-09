@@ -37,6 +37,21 @@ async function renderList(){const all=(await list()).sort((a,b)=>b.updated.local
 async function edit(r){status();revoke();current=r;form.reset();for(const k of fields)if(r.data[k]!==undefined)form.elements.namedItem(k).value=r.data[k];$('ref').textContent=ref(r);$('print').disabled=r.state!=='ready';renderGPS();renderPhotos();setupDetails(r);show('editor');await save()}
 $('new').onclick=()=>edit({id:id(),state:'draft',created:new Date().toISOString(),updated:new Date().toISOString(),data:{date:dateLocal(),time:timeLocal(),inspector:getProfile()},gps:null,photos:[]});
 $('back').onclick=home;$('search').oninput=()=>renderList().catch(e=>status(e.message));form.addEventListener('input',e=>{if(e.target.name)dirty()});form.addEventListener('change',e=>{if(e.target.name)dirty()});$('save').onclick=save;
+function parseDGT(data){
+ if(!data||data.error||!Array.isArray(data.results))return null;
+ const v=Object.fromEntries(data.results.filter(x=>x&&typeof x.paramName==='string').map(x=>[x.paramName.toLowerCase(),x.value]));
+ if(v.info==null||String(v.info).trim()===''||Number(v.info)!==0||typeof v.carretera!=='string'||v.km==null||String(v.km).trim()==='')return null;
+ const road=v.carretera.trim().toUpperCase().replace(/\s*[-–]\s*/g,'-');
+ if(!/^[A-Z]{1,4}-\d{1,4}[A-Z]?$/.test(road))return null;
+ const raw=String(v.km).trim().replace(',','.');if(!/^\d{1,4}(?:\.\d+)?$/.test(raw))return null;
+ const m=Math.round(Number(raw)*1000);if(m>=10000000)return null;
+ return {road,pk:Math.floor(m/1000)+'+'+String(m%1000).padStart(3,'0'),source:'DGT (PK estimado, sin verificar)'};
+}
+async function lookupJSON(url,timeoutMs){
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),timeoutMs);
+ try{const response=await fetch(url,{signal:c.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('HTTP '+response.status);return await response.json()}finally{clearTimeout(t)}
+}
+function gpsMessage(message){$('gpsStatus').textContent=message}
 function parseRoadPoint(d,g){
  if(!d||d.type!=='portal'||d.noNumber===true||typeof d.address!=='string')return null;
  const road=d.address.trim().toUpperCase().replace(/\s*[-–]\s*/g,'-');
@@ -50,42 +65,45 @@ function parseRoadPoint(d,g){
  if(!Number.isFinite(distance)||distance>350)return null;
  return {road,pk:String(Number(d.portalNumber))+'+000',distance:Math.round(distance),town:typeof d.muni==='string'?d.muni.slice(0,100):''}
 }
-function renderGPS(){let g=current.gps;$('coords').textContent=g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · precisión estimada ±${Math.round(g.accuracy)} m · ${fmt(g.at)}`:'Sin posición registrada';$('map').hidden=!g;if(g)$('map').href=`https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`}
+function renderGPS(){gpsMessage('');let g=current.gps;$('coords').textContent=g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · precisión estimada ±${Math.round(g.accuracy)} m · ${fmt(g.at)}`:'Sin posición registrada';$('map').hidden=!g;if(g)$('map').href=`https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`}
 $('gps').onclick=()=>{
- if(!current||!navigator.geolocation){status('GPS no disponible.');return}
- const rid=current.id, road=form.elements.namedItem('road'), pk=form.elements.namedItem('pk'), town=form.elements.namedItem('town'), source=form.elements.namedItem('pkSource');
- const initial=[road.value,pk.value,town.value,source.value];$('gps').disabled=true;status('Obteniendo GPS…');
+ if(!current||!navigator.geolocation){gpsMessage('GPS no disponible.');return}
+ const rid=current.id,road=form.elements.namedItem('road'),pk=form.elements.namedItem('pk'),town=form.elements.namedItem('town'),source=form.elements.namedItem('pkSource');
+ const initial=[road.value,pk.value,town.value,source.value];$('gps').disabled=true;gpsMessage('Obteniendo GPS…');
  navigator.geolocation.getCurrentPosition(async p=>{
   try{
    if(current?.id!==rid)return;
    const g={lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy,at:new Date(p.timestamp).toISOString()};
-   current.gps=g;renderGPS();dirty();await save();
+   current.gps=g;renderGPS();dirty();if(!await save())return;
    if(current?.id!==rid)return;
-   if(!navigator.onLine){status('GPS registrado. Sin conexión: introduce carretera y PK manualmente.');return}
-   status('Consultando CartoCiudad…');
-   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
-   let d;
-   try{const response=await fetch('https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode?lon='+encodeURIComponent(g.lon.toFixed(6))+'&lat='+encodeURIComponent(g.lat.toFixed(6)),{signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('HTTP '+response.status);d=await response.json()}finally{clearTimeout(timeout)}
+   if(!navigator.onLine){gpsMessage('GPS registrado. Sin conexión: introduce carretera y PK.');return}
+   const params=new URLSearchParams({X_long:g.lon.toFixed(6),Y_lat:g.lat.toFixed(6),Radio_busqueda:'100',Sistema_referencia:'4326',f:'json'});
+   let point=null,diagnostics=[];
+   gpsMessage('Consultando DGT…');
+   try{const d=await lookupJSON('https://gis.dgt.es/server/rest/services/Geoprocesos/XYaPK/GPServer/XYaPK/execute?'+params,12000);point=parseDGT(d);if(!point)diagnostics.push('DGT: sin resultado válido')}catch(e){diagnostics.push('DGT: '+(e.name==='AbortError'?'tiempo agotado':e.message.startsWith('HTTP')?e.message:'conexión no disponible'))}
    if(current?.id!==rid||current.gps!==g)return;
-   const point=parseRoadPoint(d,g);
-   if(!point){status('GPS registrado. No se encontró un PK próximo identificable. Introduce los datos manualmente.');return}
-   if([road.value,pk.value,town.value,source.value].some((v,i)=>v!==initial[i])||road.value.trim()||pk.value.trim()){
-     status('Propuesta IGN: '+point.road+' · '+point.pk+' (punto a '+point.distance+' m del GPS). No se han sustituido los datos introducidos.');return
+   if(!point){
+    gpsMessage('Consultando IGN…');
+    try{const d=await lookupJSON('https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode?lon='+encodeURIComponent(g.lon.toFixed(6))+'&lat='+encodeURIComponent(g.lat.toFixed(6)),10000);const p=parseRoadPoint(d,g);if(p)point={...p,source:'CartoCiudad (PK próximo, sin verificar)'};else diagnostics.push('IGN: sin hito próximo')}catch(e){diagnostics.push('IGN: '+(e.name==='AbortError'?'tiempo agotado':e.message.startsWith('HTTP')?e.message:'conexión no disponible'))}
    }
-   road.value=point.road;pk.value=point.pk;source.value='CartoCiudad (PK próximo, sin verificar)';
+   if(current?.id!==rid||current.gps!==g)return;
+   if(!point){gpsMessage('No se pudo localizar la vía. '+diagnostics.join(' · ')+'. Introduce los datos manualmente.');return}
+   const label=point.source.startsWith('DGT')?'DGT':'IGN';
+   const message=label+': '+point.road+' · '+point.pk+(point.distance!=null?' (hito a '+point.distance+' m)':'')+'. Comprueba la propuesta.';
+   if([road.value,pk.value,town.value,source.value].some((v,i)=>v!==initial[i])||road.value.trim()||pk.value.trim()){gpsMessage(message+' No se sustituyen los datos existentes.');return}
+   road.value=point.road;pk.value=point.pk;source.value=point.source;
    if(!town.value&&point.town){town.value=point.town;$('locationExtra').open=true}
-   dirty();const saved=await save();
-   if(saved&&current?.id===rid)status('Propuesta IGN: '+point.road+' · '+point.pk+' (punto a '+point.distance+' m del GPS; precisión GPS ±'+Math.round(g.accuracy)+' m). Comprueba carretera y PK.');
-  }catch(e){if(current?.id===rid)status('GPS registrado. Consulta IGN no disponible. Introduce carretera y PK manualmente.')}
+   dirty();const saved=await save();if(saved&&current?.id===rid)gpsMessage(message);
+  }catch(e){if(current?.id===rid)gpsMessage('No se pudo completar la localización. Introduce los datos manualmente.')}
   finally{$('gps').disabled=false}
- },()=>{$('gps').disabled=false;if(current?.id===rid)status('No se pudo obtener GPS. Introduce carretera y PK manualmente.')},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+ },e=>{$('gps').disabled=false;if(current?.id===rid)gpsMessage('GPS no disponible: '+(e.code===1?'permiso denegado':e.code===3?'tiempo agotado':'posición no disponible')+'.')},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 };
 function renderPhotos(){revoke();const root=$('photos');root.replaceChildren();for(const [i,p] of current.photos.entries()){let row=el('div',undefined,'photo'),im=el('img');im.src=objectURL(p.blob);im.alt='Fotografía '+(i+1);let details=el('div');let l=el('label','Descripción '+(i+1)),t=el('textarea');t.rows=2;t.maxLength=1000;t.value=p.caption||'';t.oninput=()=>{p.caption=t.value;dirty()};l.append(t);details.append(l,el('p',fmt(p.added),'muted'),btn('Eliminar foto',()=>{if(confirm('¿Eliminar esta fotografía?')){current.photos.splice(i,1);renderPhotos();dirty();save()}},'danger'));row.append(im,details);root.append(row)}}
 async function addPhotos(e){if(!current||busy)return;const files=Array.from(e.target.files);e.target.value='';busy=true;try{let count=0;for(const f of files){if(current.photos.length>=20){status('Límite piloto: 20 fotografías por inspección.');break}if(!f.type.startsWith('image/')||f.size>20*1024*1024){status('Se ha omitido un archivo no compatible o superior a 20 MB.');continue}current.photos.push({id:id(),name:f.name,blob:f,added:new Date().toISOString(),caption:''});count++}if(count){renderPhotos();dirty();await save()}}finally{busy=false}}
 $('camera').onchange=addPhotos;$('gallery').onchange=addPhotos;
 function normalizePK(value){const s=value.trim();let m=s.match(/^(\d{1,4})\+(\d{1,3})$/);if(m)return `${Number(m[1])}+${m[2].padStart(3,'0')}`;m=s.match(/^(\d{1,4})(?:[,.](\d{1,3}))?$/);if(m)return `${Number(m[1])}+${(m[2]||'').padEnd(3,'0')}`;return value}
 const pkInput=form.elements.namedItem("pk");pkInput.addEventListener("change",()=>{pkInput.value=normalizePK(pkInput.value)});
-function valid(){pkInput.value=normalizePK(pkInput.value);collect();for(const k of fields){const f=form.elements.namedItem(k);if(f.required&&(!f.value.trim()||!f.checkValidity())){for(let p=f.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;f.reportValidity();f.focus();status('Completa los campos obligatorios y comprueba el formato del PK (ej. 376+250).');return false}}if(['Estimación pendiente de verificar','CartoCiudad (PK próximo, sin verificar)'].includes(current.data.pkSource)){status('El PK se considera provisional y figurará así en el acta.')}return true}
+function valid(){pkInput.value=normalizePK(pkInput.value);collect();for(const k of fields){const f=form.elements.namedItem(k);if(f.required&&(!f.value.trim()||!f.checkValidity())){for(let p=f.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;f.reportValidity();f.focus();status('Completa los campos obligatorios y comprueba el formato del PK (ej. 376+250).');return false}}if(['Estimación pendiente de verificar','DGT (PK estimado, sin verificar)','CartoCiudad (PK próximo, sin verificar)'].includes(current.data.pkSource)){status('El PK se considera provisional y figurará así en el acta.')}return true}
 form.onsubmit=async e=>{e.preventDefault();if(busy||!valid())return;current.state='ready';if(await save()){$('print').disabled=false;status('Inspección preparada para revisión técnica. No se ha remitido ni registrado.');preview()}};
 $('print').onclick=()=>{if(current?.state==='ready')preview()};$('edit').onclick=()=>{revoke();renderPhotos();show('editor')};$('printNow').onclick=()=>window.print();
 function preview(){if(current.state!=='ready')return;revoke();const r=current,d=r.data,root=$('report');root.replaceChildren();root.append(el('p','UNIDAD DE CARRETERAS DEL ESTADO EN ALMERÍA','eyebrow'),el('h1','Parte de inspección de carretera'),el('p','DOCUMENTO DE TRABAJO · PENDIENTE DE REVISIÓN','disclaimer'));function section(name,rows){root.append(el('h2',name));let dl=el('dl');for(const [k,v] of rows){dl.append(el('dt',k),el('dd',v||'—'))}root.append(dl)}section('1. Identificación',[['Referencia local',ref(r)],['Vigilante',d.inspector],['Fecha',d.date?d.date.split('-').reverse().join('/'):'—']]);section('2. Localización',[['Carretera',d.road],['PK',d.pk],['Fuente / verificación',d.pkSource],['Municipio',d.town],['Margen',d.margin],['Sentido',d.direction],['Zona',d.zone],['GPS',r.gps?`${r.gps.lat.toFixed(6)}, ${r.gps.lon.toFixed(6)} (±${Math.round(r.gps.accuracy)} m); ${fmt(r.gps.at)}`:'No registrado']]);section('3. Hechos',[['Tipo',d.category],['Descripción',d.description],['Prioridad operativa',d.priority],['Avisos / actuaciones',d.action],['Autorización',d.authorization]]);section('4. Interesados',[['Estado',d.partyStatus],['Observaciones',d.party]]);section('5. Revisión técnica',[['Precepto',d.legal],['Calificación provisional',d.classification],['Observaciones',d.review]]);root.append(el('h2','6. Anexo fotográfico'));if(!r.photos.length)root.append(el('p','Sin fotografías.'));r.photos.forEach((p,i)=>{let f=el('figure'),im=el('img');im.src=objectURL(p.blob);im.alt=`Fotografía ${i+1}`;f.append(im,el('figcaption',`Fotografía ${i+1} · incorporada ${fmt(p.added)}\n${p.caption||'Sin descripción'}`));root.append(f)});root.append(el('p','La hora de incorporación no acredita la fecha de captura. Documento sin firma electrónica ni registro administrativo.','disclaimer'));show('preview')}
