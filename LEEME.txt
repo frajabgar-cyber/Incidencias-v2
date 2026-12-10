@@ -41,3 +41,6 @@ Primero consulta XYaPK DGT (EPSG:4326, radio de búsqueda 100 m); si no devuelve
 
 VERSIÓN 2.1.3 — DIAGNÓSTICO DGT
 Muestra los códigos reales de XYaPK (0, 1, 2 u otros), prueba EPSG:4326 y EPSG:3857 y permite ampliar manualmente el radio de 100 a 500 m. La propuesta ampliada requiere confirmación explícita y queda sin verificar; no acredita ubicación sobre una carretera ni titularidad. No se sobrescriben datos existentes. Se conserva IndexedDB. No se ha podido ejecutar una consulta real desde el entorno de revisión; pendiente prueba en campo sobre carretera conocida.
+
+VERSIÓN 2.1.4 — LOCALIZACIÓN EXCLUSIVA DGT
+Tras la confirmación del usuario de que XYaPK funciona en el móvil, se elimina la consulta externa a CartoCiudad y su intérprete. Se conservan ambos sistemas de coordenadas DGT, la búsqueda ampliada a 500 m con confirmación y la entrada manual. La fuente histórica de los registros anteriores se mantiene como opción oculta para no perder la procedencia al editarlos; no se ofrece para nuevas inspecciones. No cambia IndexedDB. Pendiente verificar la actualización en el dispositivo.
