@@ -67,19 +67,6 @@ function dgtURL(g,radius,projected=false){
  return 'https://gis.dgt.es/server/rest/services/Geoprocesos/XYaPK/GPServer/XYaPK/execute?'+p;
 }
 
-function parseRoadPoint(d,g){
- if(!d||d.type!=='portal'||d.noNumber===true||typeof d.address!=='string')return null;
- const road=d.address.trim().toUpperCase().replace(/\s*[-–]\s*/g,'-');
- if(!/^(?:A|AP|N|AL)-\d{1,4}[A-Z]?$/.test(road))return null;
- if(d.tip_via&& !/^(?:carretera|autov[ií]a|autopista|ctra\.?|cr|a|ap)$/i.test(String(d.tip_via).trim()))return null;
- if(d.extension!=null&&String(d.extension).trim()!=='')return null;
- if(d.portalNumber===null||d.portalNumber===undefined||d.portalNumber===''||!/^\d{1,4}$/.test(String(d.portalNumber)))return null;
- if(!Number.isFinite(d.lat)||!Number.isFinite(d.lng)||Math.abs(d.lat)>90||Math.abs(d.lng)>180)return null;
- const rad=Math.PI/180, a=Math.sin((d.lat-g.lat)*rad/2)**2+Math.cos(g.lat*rad)*Math.cos(d.lat*rad)*Math.sin((d.lng-g.lon)*rad/2)**2;
- const distance=6371000*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,a))));
- if(!Number.isFinite(distance)||distance>350)return null;
- return {road,pk:String(Number(d.portalNumber))+'+000',distance:Math.round(distance),town:typeof d.muni==='string'?d.muni.slice(0,100):''}
-}
 function renderGPS(){gpsMessage('');$('gpsWide').hidden=true;let g=current.gps;$('coords').textContent=g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · precisión estimada ±${Math.round(g.accuracy)} m · ${fmt(g.at)}`:'Sin posición registrada';$('map').hidden=!g;if(g)$('map').href=`https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`}
 function detectRoad(radius=100){
  if(!current||!navigator.geolocation){gpsMessage('GPS no disponible.');return}
@@ -100,18 +87,11 @@ function detectRoad(radius=100){
     catch(e){diagnostics.push('DGT '+(projected?'3857':'4326')+': '+(e.name==='AbortError'?'tiempo agotado':e.message.startsWith('HTTP')?e.message:'conexión no disponible'))}
    }
    if(current?.id!==rid||current.gps!==g)return;
-   if(!point){
-    gpsMessage('Consultando IGN…');
-    try{const d=await lookupJSON('https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode?lon='+encodeURIComponent(g.lon.toFixed(6))+'&lat='+encodeURIComponent(g.lat.toFixed(6)),10000);const p=parseRoadPoint(d,g);if(p)point={...p,source:'CartoCiudad (PK próximo, sin verificar)'};else diagnostics.push('IGN: sin hito próximo')}catch(e){diagnostics.push('IGN: '+(e.name==='AbortError'?'tiempo agotado':e.message.startsWith('HTTP')?e.message:'conexión no disponible'))}
-   }
-   if(current?.id!==rid||current.gps!==g)return;
    if(!point){gpsMessage('Sin resultado. '+diagnostics.join(' · ')+'. Introduce carretera y PK.');$('gpsWide').hidden=radius>=500;return}
-   const label=point.source.startsWith('DGT')?'DGT':'IGN';
-   const message=label+': '+point.road+' · '+point.pk+(point.distance!=null?' (hito a '+point.distance+' m)':'')+(radius>100?' (búsqueda hasta '+radius+' m)':'')+'. Comprueba la propuesta.';
+   const message='DGT: '+point.road+' · '+point.pk+(radius>100?' (búsqueda hasta '+radius+' m)':'')+'. Comprueba la propuesta.';
    if([road.value,pk.value,town.value,source.value].some((v,i)=>v!==initial[i])||road.value.trim()||pk.value.trim()){gpsMessage(message+' No se sustituyen los datos existentes.');return}
    if(radius>100&&!confirm(message+' ¿Usar esta propuesta como estimación sin verificar?')){gpsMessage(message+' No aplicada.');return}
    road.value=point.road;pk.value=point.pk;source.value=point.source;
-   if(!town.value&&point.town){town.value=point.town;$('locationExtra').open=true}
    dirty();const saved=await save();if(saved&&current?.id===rid)gpsMessage(message);
   }catch(e){if(current?.id===rid)gpsMessage('No se pudo completar la localización. Introduce los datos manualmente.')}
   finally{$('gps').disabled=false;$('gpsWide').disabled=false}
