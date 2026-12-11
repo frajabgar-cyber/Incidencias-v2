@@ -71,3 +71,6 @@ Isotipo aportado por el usuario (PNG reducido a 64 px encapsulado en SVG con fon
 
 VERSIÓN 2.3.1 — APARTADOS PLEGABLES
 Los cuatro apartados principales se cierran al abrir una inspección nueva o existente y al regresar del acta. Numeración delante del título, icono a la derecha y flecha de apertura. Se pueden abrir varios simultáneamente. La validación existente abre los detalles ante un campo obligatorio inválido, incluidos los anidados. Se mantienen campos, datos, botones y funciones. Pendiente prueba móvil.
+
+VERSIÓN 2.3.2 — SIMPLIFICACIÓN DE LOCALIZACIÓN
+Se elimina Otros datos de localización y el selector de sentido. Margen se refiere explícitamente al sentido de PK creciente; Ambos márgenes conserva el valor interno Ambos. Los valores históricos de direction se conservan en el objeto del registro y, salvo los indeterminados, aparecen en el acta como dato anterior. No se genera el campo en nuevas inspecciones. No se modifica la base de datos. Pendiente comprobar móvil y despliegue.
