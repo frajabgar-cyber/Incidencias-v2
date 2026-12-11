@@ -77,3 +77,6 @@ Se elimina Otros datos de localización y el selector de sentido. Margen se refi
 
 VERSIÓN 2.3.3 — SELECTOR DE INCIDENCIAS EN iOS
 Elimina las opciones históricas ocultas del HTML del selector de categoría. Solo se añade dinámicamente la categoría antigua del registro abierto, si no existe en el catálogo vigente, y se retira al seleccionar otra categoría o abrir otro registro. El catálogo histórico y sus referencias se conservan. Nuevas inspecciones: 8 categorías de explotación y defensa y 6 de conservación. No se modifica la base de datos. Pendiente comprobar selector nativo en iPhone.
+
+VERSIÓN 2.3.4 — ACTUALIZACIONES Y CACHÉ
+Navegación online con prioridad de red sin caché HTTP; fallback a HTML precargado offline. JS y CSS versionados. Comprobación del service worker al abrir y volver a primer plano. Aviso de actualización con activación voluntaria tras guardar el registro; no se borra IndexedDB. Para pasar desde un worker antiguo cache-first puede ser necesario cerrar todas las ventanas de la app y Safari y abrir la URL versionada. Pendiente comprobar dispositivo.
