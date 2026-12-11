@@ -89,3 +89,6 @@ Sustituye datalist por select nativo de las seis carreteras habituales ya existe
 
 VERSIÓN 2.4.2 — SIMPLIFICACIÓN DEL PK
 Se elimina el selector de origen del PK. Se conserva el dato interno pkSource, actualizado automáticamente al introducir carretera o PK manualmente o detectar por DGT. Se retira la fila de origen del acta, manteniendo únicamente la advertencia cuando el PK consta como estimado sin verificar. Sin cambios de almacenamiento. Pendiente prueba móvil.
+
+VERSIÓN 2.4.3 — DENOMINACIÓN N-340A
+Normaliza N-340a a N-340A en selector, guardado, detección DGT, apertura de registros históricos, listado y documentos. Sin cambios de almacenamiento ni otras carreteras. Pendiente prueba móvil.
