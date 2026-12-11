@@ -179,8 +179,89 @@ pkInput.addEventListener("blur",finishPK);
 
 function valid(){pkInput.value=normalizePK(pkInput.value);collect();for(const k of fields){const f=form.elements.namedItem(k);if(f.required&&(!f.value.trim()||!f.checkValidity())){for(let p=f.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;f.reportValidity();f.focus();status('Completa los campos obligatorios y comprueba el formato del PK (ej. 376+250).');return false}}if(['Estimación pendiente de verificar','DGT (PK estimado, sin verificar)','CartoCiudad (PK próximo, sin verificar)'].includes(current.data.pkSource)){status('El PK se considera provisional y figurará así en el acta.')}return true}
 form.onsubmit=async e=>{e.preventDefault();if(busy||!valid())return;current.state='ready';if(await save()){$('print').disabled=false;status('Inspección preparada para revisión técnica. No se ha remitido ni registrado.');preview()}};
-$('print').onclick=()=>{if(current?.state==='ready')preview()};$('edit').onclick=()=>{revoke();renderPhotos();collapseSections();show('editor')};$('printNow').onclick=()=>window.print();
-function preview(){if(current.state!=='ready')return;revoke();const r=current,d=r.data,root=$('report');root.replaceChildren();root.append(el('p','UNIDAD DE CARRETERAS DEL ESTADO EN ALMERÍA','eyebrow'),el('h1','Parte de inspección de carretera'),el('p','DOCUMENTO DE TRABAJO · PENDIENTE DE REVISIÓN','disclaimer'));function section(name,rows){root.append(el('h2',name));let dl=el('dl');for(const [k,v] of rows){dl.append(el('dt',k),el('dd',v||'—'))}root.append(dl)}section('1. Identificación',[['Referencia local',ref(r)],['Vigilante',d.inspector],['Fecha',d.date?d.date.split('-').reverse().join('/'):'—']]);section('2. Localización',[['Carretera',d.road],['PK',d.pk],['Fuente / verificación',d.pkSource],['Municipio',d.town],['Margen',d.margin==='Ambos'?'Ambos márgenes':d.margin],...(d.direction&&!['No determinado','Sin determinar'].includes(d.direction)?[['Sentido (dato anterior)',d.direction]]:[]),['Zona',d.zone],['Tipo de carretera',d.roadType==='av'?'Autopista / autovía':d.roadType==='cv'?'Convencional / multicarril':'Sin determinar'],['GPS',r.gps?`${r.gps.lat.toFixed(6)}, ${r.gps.lon.toFixed(6)} (±${Math.round(r.gps.accuracy)} m); ${fmt(r.gps.at)}`:'No registrado']]);section('3. Hechos',[['Tipo',d.category],...(catalogV22.has(d.category)?[['Referencia orientativa (no calificación)',catalogV22.get(d.category).ref]]:[]),['Descripción',d.description],['Prioridad operativa',d.priority],['Aviso realizado',d.notice||'No consta (registro anterior)'],...(noticeVisibility(d.notice).details?[['Destinatario del aviso',d.noticeRecipient]]:[]),...(noticeVisibility(d.notice).reference?[['Referencia del escrito',d.noticeReference]]:[]),['Otras actuaciones realizadas',d.action],['Autorización',d.authorization]]);section('4. Interesados',[['Estado',d.partyStatus],['Observaciones',d.party]]);section('5. Revisión técnica',[['Precepto',d.legal],['Calificación provisional',d.classification],['Observaciones',d.review]]);root.append(el('h2','6. Anexo fotográfico'));if(!r.photos.length)root.append(el('p','Sin fotografías.'));r.photos.forEach((p,i)=>{let f=el('figure'),im=el('img');im.src=objectURL(p.blob);im.alt=`Fotografía ${i+1}`;f.append(im,el('figcaption',`Fotografía ${i+1} · incorporada ${fmt(p.added)}\n${p.caption||'Sin descripción'}`));root.append(f)});root.append(el('p','La hora de incorporación no acredita la fecha de captura. Documento sin firma electrónica ni registro administrativo.','disclaimer'));show('preview')}
+$('print').onclick=()=>{if(current?.state==='ready')preview()};$('edit').onclick=()=>{revoke();renderPhotos();collapseSections();show('editor')};$('printNow').onclick=async()=>{if(!current||current.state!=='ready')return;const button=$('printNow');button.disabled=true;const originalTitle=document.title;try{await Promise.all(Array.from($('report').querySelectorAll('img')).map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));document.title=pdfFilename(current,reportMode).replace(/\.pdf$/,'');window.print()}finally{button.disabled=false;setTimeout(()=>{document.title=originalTitle},1000)}};
+
+let reportMode='acta';
+function reportShortRef(r){return ref(r).slice(0,11).toUpperCase()}
+function reportDate(d){return d.date?d.date.split('-').reverse().join('/'):'—'}
+function pdfFilename(r,mode){
+ const safe=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9+_-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,80);
+ const d=r.data;return [safe(d.date)||'Sin_fecha',safe(d.road)||'Sin_carretera',d.pk?'PK'+safe(d.pk):'Sin_PK',safe(d.category)||'Incidencia',reportShortRef(r),mode==='review'?'Revision':'Acta'].join('_')+'.pdf';
+}
+function reportHeader(root,r,mode){
+ const d=r.data,head=el('div',undefined,'report-brand'),logo=el('img');logo.src='rce-icon.svg';logo.alt='RCE';
+ const brand=el('div');brand.append(el('strong','Incidencias RCE'),el('p','Unidad de Carreteras del Estado en Almería'));head.append(logo,brand);root.append(head);
+ root.append(el('h1',mode==='review'?'REVISIÓN TÉCNICA DE INCIDENCIA':'ACTA DE INSPECCIÓN DE CARRETERAS'));
+ const meta=el('div',undefined,'report-meta');meta.append(el('span','Ref.: '+reportShortRef(r)),el('span','Fecha de inspección: '+reportDate(d)));root.append(meta);
+ root.append(el('p',mode==='review'?'DOCUMENTO INTERNO · PENDIENTE DE VALIDACIÓN':'DOCUMENTO DE TRABAJO · PENDIENTE DE FIRMA Y REVISIÓN','report-status'));
+}
+function reportHeading(root,n,title){root.append(el('h2',n+'  '+title))}
+function reportGrid(root,rows){
+ const dl=el('dl',undefined,'report-grid');
+ for(const [k,v] of rows){const item=el('div',undefined,'report-cell');item.append(el('dt',k),el('dd',v||'—'));dl.append(item)}
+ root.append(dl);
+}
+function reportRows(root,rows){
+ const dl=el('dl',undefined,'report-rows');
+ for(const [k,v] of rows){if(typeof v!=='string'||!v.trim())continue;const item=el('div',undefined,'report-row');item.append(el('dt',k),el('dd',v));dl.append(item)}
+ if(dl.children.length)root.append(dl);
+}
+function reportFooter(root,r,mode){
+ const f=el('div',undefined,'report-end');f.append(el('p','Identificador local completo: '+ref(r),'report-fineprint'),el('p',mode==='review'?'Documento interno no validado ni registrado.':'Documento sin firma electrónica ni registro administrativo.','report-fineprint'));root.append(f);
+}
+function renderActa(root,r){
+ const d=r.data;
+ reportHeading(root,'01','IDENTIFICACIÓN Y LOCALIZACIÓN');
+ reportGrid(root,[['Carretera',d.road],['Punto kilométrico',d.pk],['Municipio',d.town],['Margen (PK creciente)',d.margin==='Ambos'?'Ambos márgenes':d.margin],['Zona afectada',d.zone],['Vigilante',d.inspector]]);
+ const geo=el('div',undefined,'report-geo');
+ geo.append(el('p','Origen / verificación del PK: '+(d.pkSource||'No consta')));
+ if(r.gps)geo.append(el('p','GPS de la inspección: '+r.gps.lat.toFixed(6)+', '+r.gps.lon.toFixed(6)+' · precisión estimada ±'+Math.round(r.gps.accuracy)+' m · '+fmt(r.gps.at)));
+ if(d.direction&&!['No determinado','Sin determinar'].includes(d.direction))geo.append(el('p','Sentido (dato anterior): '+d.direction));
+ root.append(geo);
+ reportHeading(root,'02','HECHOS CONSTATADOS');
+ root.append(el('p',d.category||'Sin tipo','report-category'),el('p',d.description||'Sin descripción','report-description'));
+ if(d.priority&&d.priority!=='Ordinaria')root.append(el('p','Prioridad operativa: '+d.priority,'report-priority'));
+ reportHeading(root,'03','ACTUACIONES REALIZADAS');
+ const visibility=noticeVisibility(d.notice);
+ reportRows(root,[['Aviso realizado',d.notice||'No consta (registro anterior)'],...(visibility.details?[['Destinatario',d.noticeRecipient]]:[]),...(visibility.reference?[['Referencia del escrito',d.noticeReference]]:[]),['Otras actuaciones',d.action],['Autorización administrativa',d.authorization||'No consta'],['Interesado',d.partyStatus||'No consta'],['Datos del interesado',d.party]]);
+ reportHeading(root,'04','REPORTAJE FOTOGRÁFICO');
+ if(!r.photos.length)root.append(el('p','Sin fotografías incorporadas.','report-small'));
+ else{
+  for(let i=0;i<r.photos.length;i+=2){
+   const row=el('div',undefined,'report-photo-row');
+   for(let k=i;k<Math.min(i+2,r.photos.length);k++){
+    const p=r.photos[k],f=el('figure'),im=el('img');im.src=objectURL(p.blob);im.alt='Fotografía '+(k+1);
+    const caption=el('figcaption');caption.append(el('strong','Fotografía '+(k+1)));
+    if(p.caption?.trim())caption.append(el('p',p.caption));
+    if(p.added)caption.append(el('p','Incorporada: '+fmt(p.added),'report-photo-time'));
+    f.append(im,caption);row.append(f);
+   }
+   root.append(row);
+  }
+  root.append(el('p','La hora de incorporación no acredita la fecha de captura.','report-fineprint'));
+ }
+ const signature=el('div',undefined,'report-signature');signature.append(el('strong','El vigilante de carreteras'),el('div',undefined,'signature-space'),el('p',d.inspector||'—'),el('p','Firma pendiente','report-fineprint'));root.append(signature);
+ reportFooter(root,r,'acta');
+}
+function renderTechnical(root,r){
+ const d=r.data;
+ reportHeading(root,'01','IDENTIFICACIÓN DE LA INSPECCIÓN');
+ reportGrid(root,[['Carretera',d.road],['Punto kilométrico',d.pk],['Municipio',d.town],['Zona afectada',d.zone],['Tipo de incidencia',d.category],['Tipo de carretera',d.roadType==='av'?'Autopista / autovía':d.roadType==='cv'?'Convencional / multicarril':'Sin determinar']]);
+ reportHeading(root,'02','REVISIÓN TÉCNICA');
+ reportRows(root,[['Referencia normativa',d.legal||'Pendiente de determinar'],...(catalogV22.has(d.category)?[['Referencia orientativa histórica (no calificación)',catalogV22.get(d.category).ref]]:[]),['Calificación provisional',d.classification||'Pendiente de revisión'],['Observaciones',d.review]]);
+ reportFooter(root,r,'review');
+}
+function renderReport(mode){
+ if(!current||current.state!=='ready')return;
+ reportMode=mode;const r=current,root=$('report');root.replaceChildren();reportHeader(root,r,mode);
+ if(mode==='review')renderTechnical(root,r);else renderActa(root,r);
+ $('actaView').setAttribute('aria-pressed',String(mode==='acta'));$('reviewView').setAttribute('aria-pressed',String(mode==='review'));
+ $('pdfName').textContent='Nombre sugerido del PDF: '+pdfFilename(r,mode);
+}
+function preview(){if(!current||current.state!=='ready')return;revoke();renderReport('acta');show('preview')}
+$('actaView').onclick=()=>{revoke();renderReport('acta')};
+$('reviewView').onclick=()=>{revoke();renderReport('review')};
+
 const toDataURL=b=>new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
 async function exportRecords(records){try{let out=[];for(const r of records){const photos=[];for(const p of r.photos){const {blob,...rest}=p;photos.push({...rest,dataURL:await toDataURL(blob)})}out.push({...r,photos})}const blob=new Blob([JSON.stringify({format:'uce-incidencias-v2',records:out})],{type:'application/json'});const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=`incidencias-${dateLocal()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);status('Copia preparada. Contiene los datos y fotografías; custódiala adecuadamente.')}catch(e){status('Error de exportación: '+e.message)}}
 $('exportAll').onclick=async()=>exportRecords(await list());
