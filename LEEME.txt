@@ -59,3 +59,6 @@ Al introducir tres cifras se inserta + inmediatamente y se mantiene el cursor de
 
 VERSIÓN 2.2.4 — PK Y CACHÉ
 Refuerza la máscara de entrada con eventos input y keyup, sin depender de beforeinput ni de isComposing. Actualiza la referencia del script con versión para evitar mezcla de HTML nuevo y JS antiguo; mantiene caché offline. La causa exacta del fallo en iPhone no está confirmada. Pendiente prueba real.
+
+VERSIÓN 2.2.5 — MUNICIPIO IGN GEOJSON
+Sustituye consulta WFS XML por OGC API Features de unidades administrativas IGN. Selección por nationallevelname Municipio o 4thOrder y pertenencia puntual a Polygon/MultiPolygon con huecos. Mensaje de error específico. DGT independiente y sin cambios. No se ha podido confirmar respuesta real a consulta parametrizada desde el entorno; pendiente CORS y prueba móvil.
