@@ -101,3 +101,6 @@ Nueva visita vinculada a la referencia anterior: copia carretera, PK, margen, mu
 
 VERSIÓN 2.6.1 — LOCALIZACIÓN MÁS COMPACTA
 Elimina las ayudas visibles de procedencia DGT/IGN y formato del PK. Oculta el texto de ausencia de GPS; conserva coordenadas y avisos cuando proceden. Alinea etiquetas y controles carretera/PK en dos columnas de igual anchura y altura, con placeholder Seleccionar. Sin cambios en detección, máscara PK ni almacenamiento. Pendiente comprobar iPhone.
+
+VERSIÓN 2.6.2 — FILTRO DE CARRETERAS
+El filtro incluye siempre todas las carreteras habituales del selector de localización, aun sin inspecciones, más las otras carreteras presentes en registros locales. Comparación sin distinguir mayúsculas y minúsculas. Mantiene selección al refrescar y no cambia datos guardados. Pendiente comprobar iPhone.

@@ -365,7 +365,10 @@ $('markSent').onclick=async()=>{
 /* 2.6 — seguimiento, filtros, fotografías y copias */
 function stateOf(r){return r.state==='ready'?(r.remittance?'sent':'ready'):'draft'}
 function refreshRoadFilter(records){
- const select=$('filterRoad'),previous=select.value,roads=[...new Set(records.map(r=>normalizeRoad(r.data.road)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
+ const select=$('filterRoad'),previous=select.value;
+ const usual=Array.from(roadChoice.options).map(o=>o.value).filter(v=>v&&v!=='__other__');
+ const key=v=>String(normalizeRoad(v)||'').trim().toUpperCase();
+ const roads=[...new Set([...usual,...records.map(r=>r.data.road)].map(key).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
  select.replaceChildren(new Option('Todas',''),...roads.map(v=>new Option(v,v)));if(roads.includes(previous))select.value=previous;
 }
 function filterRecords(records){
@@ -374,7 +377,7 @@ function filterRecords(records){
  const first=period==='today'?today:dateLocal(min);
  return records.filter(r=>{
   const d=r.data,conservation=String(d.category||'').startsWith('Conservación:');
-  return (!q||[ref(r),r.parentId,d.road,d.pk,d.category,d.town].join(' ').toLowerCase().includes(q))&&(!road||normalizeRoad(d.road)===road)&&(!state||stateOf(r)===state)&&(!type||(type==='conservacion'?conservation:!conservation&&!!d.category))&&(!period||!!d.date&&d.date>=first&&d.date<=today);
+  return (!q||[ref(r),r.parentId,d.road,d.pk,d.category,d.town].join(' ').toLowerCase().includes(q))&&(!road||String(normalizeRoad(d.road)||'').trim().toUpperCase()===road)&&(!state||stateOf(r)===state)&&(!type||(type==='conservacion'?conservation:!conservation&&!!d.category))&&(!period||!!d.date&&d.date>=first&&d.date<=today);
  });
 }
 for(const k of ['filterRoad','filterState','filterType','filterDate'])$(k).onchange=()=>renderList().catch(e=>status(e.message));
