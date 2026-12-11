@@ -1,5 +1,5 @@
-const CACHE='uce-incidencias-piloto-v2.3.4';
-const ASSETS=['./','./index.html','./style.css','./style.css?v=2.3.4','./rce-icon.svg','./app.js','./app.js?v=2.3.4','./manifest.json','./icon-192.png','./icon-512.png'];
+const CACHE='uce-incidencias-piloto-v2.4.0';
+const ASSETS=['./','./index.html','./style.css','./style.css?v=2.4.0','./rce-icon.svg','./app.js','./app.js?v=2.4.0','./manifest.json','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'}))))));
 self.addEventListener('message',e=>{if(e.data?.type==='ACTIVATE_UPDATE')e.waitUntil(self.skipWaiting())});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{await Promise.all((await caches.keys()).filter(k=>k.startsWith('uce-incidencias-piloto-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
