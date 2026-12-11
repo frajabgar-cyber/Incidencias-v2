@@ -68,3 +68,6 @@ Desplegable Aviso realizado: No, ninguno (predeterminado para nuevas inspeccione
 
 VERSIÓN 2.3.0 — IDENTIDAD RCE
 Isotipo aportado por el usuario (PNG reducido a 64 px encapsulado en SVG con fondo azul), cabecera compacta, ajustes independientes, leyendas con iconos, tarjetas con cajetines orientativos, referencia abreviada solo visual (identificador completo en datos y acta), botonera inferior fija. Mantiene manifest id, scope, IndexedDB y campos. iOS puede conservar el icono instalado y no admitir SVG como apple-touch-icon; pendiente comprobar y sustituir por PNG de alta resolución. Pendiente prueba visual y funcional móvil. Sin declaración de homologación institucional.
+
+VERSIÓN 2.3.1 — APARTADOS PLEGABLES
+Los cuatro apartados principales se cierran al abrir una inspección nueva o existente y al regresar del acta. Numeración delante del título, icono a la derecha y flecha de apertura. Se pueden abrir varios simultáneamente. La validación existente abre los detalles ante un campo obligatorio inválido, incluidos los anidados. Se mantienen campos, datos, botones y funciones. Pendiente prueba móvil.
