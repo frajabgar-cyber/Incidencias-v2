@@ -186,4 +186,24 @@ async function exportRecords(records){try{let out=[];for(const r of records){con
 $('exportAll').onclick=async()=>exportRecords(await list());
 $('importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>100*1024*1024)throw Error('Copia superior a 100 MB');const j=JSON.parse(await f.text());if(j.format!=='uce-incidencias-v2'||!Array.isArray(j.records)||j.records.length>1000)throw Error('Formato no válido');const existing=new Set((await list()).map(r=>r.id));let rows=[];for(const r of j.records){if(!r||typeof r.id!=='string'||!/^[a-f0-9-]{32,36}$/i.test(r.id)||!r.data||!Array.isArray(r.photos)||r.photos.length>20)throw Error('Registro no válido');if(existing.has(r.id))continue;const data={};for(const k of fields){if(r.data[k]!==undefined&&typeof r.data[k]!=='string')throw Error('Campo no válido');if(r.data[k]!==undefined)data[k]=r.data[k].slice(0,10000)}let photos=[];for(const p of r.photos){if(typeof p.dataURL!=='string'||!/^data:image\/[a-z0-9.+-]+;base64,/i.test(p.dataURL)||p.dataURL.length>28*1024*1024)throw Error('Fotografía no válida');const [h,b64]=p.dataURL.split(',');const raw=atob(b64),arr=Uint8Array.from(raw,c=>c.charCodeAt(0));photos.push({id:id(),name:String(p.name||''),caption:String(p.caption||'').slice(0,1000),added:String(p.added||''),blob:new Blob([arr],{type:h.slice(5,h.indexOf(';'))})})}let gps=null;if(r.gps&&Number.isFinite(r.gps.lat)&&Math.abs(r.gps.lat)<=90&&Number.isFinite(r.gps.lon)&&Math.abs(r.gps.lon)<=180&&Number.isFinite(r.gps.accuracy)&&r.gps.accuracy>=0)gps={lat:r.gps.lat,lon:r.gps.lon,accuracy:r.gps.accuracy,at:String(r.gps.at||'')};rows.push({id:r.id,state:'draft',data,photos,gps,created:new Date().toISOString(),updated:new Date().toISOString()});existing.add(r.id)}if(!confirm(`Importar ${rows.length} inspecciones como borradores, sin sobrescribir las existentes?`))return;await transaction('readwrite',s=>{for(const r of rows)s.add(r)});await renderList();status(`${rows.length} inspecciones importadas.`)}catch(err){status('No se ha importado la copia: '+err.message)}};
 function network(){$('network').textContent=navigator.onLine?'Con conexión':'Sin conexión'}window.addEventListener('online',network);window.addEventListener('offline',network);network();document.addEventListener('visibilitychange',()=>{if(document.hidden&&current)save()});
-(async()=>{try{db=await openDB();await renderList();$('new').disabled=false;if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(e=>status('Caché offline no disponible: '+e.message))}catch(e){$('new').disabled=true;status('No se puede abrir el almacenamiento local: '+e.message)}})();
+(async()=>{try{db=await openDB();await renderList();$('new').disabled=false;if('serviceWorker'in navigator&&location.protocol!=='file:')configureUpdates().catch(e=>status('Caché offline no disponible: '+e.message))}catch(e){$('new').disabled=true;status('No se puede abrir el almacenamiento local: '+e.message)}})();
+
+async function configureUpdates(){
+ const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+ const offer=()=>{
+  if(!reg.waiting||!navigator.serviceWorker.controller)return;
+  if(document.getElementById('updateApp'))return;
+  const button=document.createElement('button');button.id='updateApp';button.type='button';button.className='secondary';button.textContent='Nueva versión disponible · Actualizar';
+  document.querySelector('main').prepend(button);
+  button.onclick=async()=>{
+   button.disabled=true;
+   if(current&&!(await save())){button.disabled=false;return}
+   const worker=reg.waiting;if(!worker){location.reload();return}
+   navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
+   worker.postMessage({type:'ACTIVATE_UPDATE'});
+  };
+ };
+ reg.addEventListener('updatefound',()=>{const worker=reg.installing;worker?.addEventListener('statechange',()=>{if(worker.state==='installed')offer()})});
+ offer();if(navigator.onLine)reg.update().catch(()=>{});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine)reg.update().catch(()=>{})});
+}
