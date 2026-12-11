@@ -139,8 +139,19 @@ $('gpsWide').onclick=()=>detectRoad(500);
 function renderPhotos(){revoke();const root=$('photos');root.replaceChildren();for(const [i,p] of current.photos.entries()){let row=el('div',undefined,'photo'),im=el('img');im.src=objectURL(p.blob);im.alt='Fotografía '+(i+1);let details=el('div');let l=el('label','Descripción '+(i+1)),t=el('textarea');t.rows=2;t.maxLength=1000;t.value=p.caption||'';t.oninput=()=>{p.caption=t.value;dirty()};l.append(t);details.append(l,el('p',fmt(p.added),'muted'),btn('Eliminar foto',()=>{if(confirm('¿Eliminar esta fotografía?')){current.photos.splice(i,1);renderPhotos();dirty();save()}},'danger'));row.append(im,details);root.append(row)}}
 async function addPhotos(e){if(!current||busy)return;const files=Array.from(e.target.files);e.target.value='';busy=true;try{let count=0;for(const f of files){if(current.photos.length>=20){status('Límite piloto: 20 fotografías por inspección.');break}if(!f.type.startsWith('image/')||f.size>20*1024*1024){status('Se ha omitido un archivo no compatible o superior a 20 MB.');continue}current.photos.push({id:id(),name:f.name,blob:f,added:new Date().toISOString(),caption:''});count++}if(count){renderPhotos();dirty();await save()}}finally{busy=false}}
 $('camera').onchange=addPhotos;$('gallery').onchange=addPhotos;
-function normalizePK(value){const s=value.trim();let m=s.match(/^(\d{1,4})\+(\d{1,3})$/);if(m)return `${Number(m[1])}+${m[2].padStart(3,'0')}`;m=s.match(/^(\d{1,4})[,.](\d{1,3})$/);if(m)return `${Number(m[1])}+${m[2].padEnd(3,'0')}`;if(/^\d{1,7}$/.test(s)){const digits=s.padStart(4,'0');return `${Number(digits.slice(0,-3))}+${digits.slice(-3)}`}return value}
+function normalizePK(value){const s=value.trim();if(/^\d{1,4}\+$/.test(s))return Number(s.slice(0,-1))+"+000";let m=s.match(/^(\d{1,4})\+(\d{1,3})$/);if(m)return `${Number(m[1])}+${m[2].padStart(3,'0')}`;m=s.match(/^(\d{1,4})[,.](\d{1,3})$/);if(m)return `${Number(m[1])}+${m[2].padEnd(3,'0')}`;if(/^\d{1,7}$/.test(s)){const digits=s.padStart(4,'0');return `${Number(digits.slice(0,-3))}+${digits.slice(-3)}`}return value}
+function livePK(value){if(/^\d{3,6}$/.test(value))return value.slice(0,3)+'+'+value.slice(3);return value}
 const pkInput=form.elements.namedItem("pk");
+let pkBefore='';
+pkInput.addEventListener("beforeinput",()=>{pkBefore=pkInput.value});
+pkInput.addEventListener("input",e=>{
+ if(e.isComposing)return;
+ const v=pkInput.value;
+ if(e.inputType==='deleteContentBackward'&&/^\d{3}\+$/.test(pkBefore)&&v===pkBefore.slice(0,-1)){pkInput.value=v.slice(0,-1);return}
+ if((e.inputType||'').startsWith('delete'))return;
+ const formatted=livePK(v);
+ if(formatted!==v){const pos=pkInput.selectionStart;pkInput.value=formatted;const next=pos>=3?pos+1:pos;pkInput.setSelectionRange(next,next)}
+});
 pkInput.addEventListener("change",()=>{pkInput.value=normalizePK(pkInput.value);dirty()});
 pkInput.addEventListener("blur",()=>{const normalized=normalizePK(pkInput.value);if(normalized!==pkInput.value){pkInput.value=normalized;dirty()}});
 
