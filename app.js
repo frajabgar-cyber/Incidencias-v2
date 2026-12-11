@@ -140,20 +140,25 @@ function renderPhotos(){revoke();const root=$('photos');root.replaceChildren();f
 async function addPhotos(e){if(!current||busy)return;const files=Array.from(e.target.files);e.target.value='';busy=true;try{let count=0;for(const f of files){if(current.photos.length>=20){status('Límite piloto: 20 fotografías por inspección.');break}if(!f.type.startsWith('image/')||f.size>20*1024*1024){status('Se ha omitido un archivo no compatible o superior a 20 MB.');continue}current.photos.push({id:id(),name:f.name,blob:f,added:new Date().toISOString(),caption:''});count++}if(count){renderPhotos();dirty();await save()}}finally{busy=false}}
 $('camera').onchange=addPhotos;$('gallery').onchange=addPhotos;
 function normalizePK(value){const s=value.trim();if(/^\d{1,4}\+$/.test(s))return Number(s.slice(0,-1))+"+000";let m=s.match(/^(\d{1,4})\+(\d{1,3})$/);if(m)return `${Number(m[1])}+${m[2].padStart(3,'0')}`;m=s.match(/^(\d{1,4})[,.](\d{1,3})$/);if(m)return `${Number(m[1])}+${m[2].padEnd(3,'0')}`;if(/^\d{1,7}$/.test(s)){const digits=s.padStart(4,'0');return `${Number(digits.slice(0,-3))}+${digits.slice(-3)}`}return value}
-function livePK(value){if(/^\d{3,6}$/.test(value))return value.slice(0,3)+'+'+value.slice(3);return value}
+function maskPK(value){if(/^\d{3,6}$/.test(value))return value.slice(0,3)+'+'+value.slice(3);return value}
 const pkInput=form.elements.namedItem("pk");
-let pkBefore='';
-pkInput.addEventListener("beforeinput",()=>{pkBefore=pkInput.value});
-pkInput.addEventListener("input",e=>{
- if(e.isComposing)return;
- const v=pkInput.value;
- if(e.inputType==='deleteContentBackward'&&/^\d{3}\+$/.test(pkBefore)&&v===pkBefore.slice(0,-1)){pkInput.value=v.slice(0,-1);return}
- if((e.inputType||'').startsWith('delete'))return;
- const formatted=livePK(v);
- if(formatted!==v){const pos=pkInput.selectionStart;pkInput.value=formatted;const next=pos>=3?pos+1:pos;pkInput.setSelectionRange(next,next)}
-});
-pkInput.addEventListener("change",()=>{pkInput.value=normalizePK(pkInput.value);dirty()});
-pkInput.addEventListener("blur",()=>{const normalized=normalizePK(pkInput.value);if(normalized!==pkInput.value){pkInput.value=normalized;dirty()}});
+let lastPK='';
+pkInput.addEventListener("focus",()=>{lastPK=pkInput.value});
+function updatePK(e){
+ const raw=pkInput.value;
+ if(raw===lastPK)return;
+ if(/^\d{3}\+$/.test(lastPK)&&raw===lastPK.slice(0,-1)){pkInput.value=raw.slice(0,-1)}
+ else if(!e?.inputType?.startsWith('delete')){
+ const formatted=maskPK(raw);
+ if(formatted!==raw){pkInput.value=formatted;try{pkInput.setSelectionRange(formatted.length,formatted.length)}catch{}}
+ }
+ lastPK=pkInput.value;
+}
+pkInput.addEventListener("input",updatePK);
+pkInput.addEventListener("keyup",updatePK);
+function finishPK(){const normalized=normalizePK(pkInput.value);if(normalized!==pkInput.value){pkInput.value=normalized;dirty()}lastPK=pkInput.value}
+pkInput.addEventListener("change",finishPK);
+pkInput.addEventListener("blur",finishPK);
 
 function valid(){pkInput.value=normalizePK(pkInput.value);collect();for(const k of fields){const f=form.elements.namedItem(k);if(f.required&&(!f.value.trim()||!f.checkValidity())){for(let p=f.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;f.reportValidity();f.focus();status('Completa los campos obligatorios y comprueba el formato del PK (ej. 376+250).');return false}}if(['Estimación pendiente de verificar','DGT (PK estimado, sin verificar)','CartoCiudad (PK próximo, sin verificar)'].includes(current.data.pkSource)){status('El PK se considera provisional y figurará así en el acta.')}return true}
 form.onsubmit=async e=>{e.preventDefault();if(busy||!valid())return;current.state='ready';if(await save()){$('print').disabled=false;status('Inspección preparada para revisión técnica. No se ha remitido ni registrado.');preview()}};
