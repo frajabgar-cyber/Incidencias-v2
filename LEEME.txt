@@ -92,3 +92,6 @@ Se elimina el selector de origen del PK. Se conserva el dato interno pkSource, a
 
 VERSIÓN 2.4.3 — DENOMINACIÓN N-340A
 Normaliza N-340a a N-340A en selector, guardado, detección DGT, apertura de registros históricos, listado y documentos. Sin cambios de almacenamiento ni otras carreteras. Pendiente prueba móvil.
+
+VERSIÓN 2.5.0 — RESÚMENES Y REMISIÓN
+Resumen de secciones y marcas de cumplimentación (fotos opcionales); PDF A4 generado localmente desde el acta visible, páginas rasterizadas JPEG a unos 150 ppp, paginación y numeración; no incluye revisión técnica. Generación separada del gesto de compartir para respetar activación del usuario en iOS. Web Share con archivos cuando compatible, descarga y antigua impresión como alternativas. Confirmación manual local con canal y fecha; editar invalida confirmación. Tercer contador sin ampliar estados internos (ready + remittance). Importación sigue siendo como borrador, sin confirmar envíos. No acredita recepción ni registro; solo canales autorizados y datos ficticios en piloto. No hay envío automático ni servidor PDF. Pendiente prueba en navegador real y dispositivo.
