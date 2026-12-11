@@ -53,3 +53,6 @@ Ocho categorías de explotación y defensa, seis de conservación; valores anter
 
 VERSIÓN 2.2.2 — PK NUMÉRICO
 Teclado numérico. Al terminar de editar, las tres últimas cifras son metros y las anteriores kilómetros; si hay menos de cuatro cifras se interpreta como metros del km 0 (ej.: 25 → 0+025). Para km entero introducir tres ceros (376000 → 376+000). Se mantienen formatos con +, coma y punto explícitos y el resultado DGT. Sin cambio de IndexedDB. Pendiente prueba móvil.
+
+VERSIÓN 2.2.3 — MÁSCARA PK EN DIRECTO
+Al introducir tres cifras se inserta + inmediatamente y se mantiene el cursor después del signo. Para kilómetros inferiores a 100 usar ceros iniciales (005000). Se normaliza al salir del campo; se mantienen PK existentes y DGT. Retroceso sobre el separador elimina la cifra anterior. Pendiente prueba del teclado iPhone.
