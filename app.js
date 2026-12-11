@@ -21,6 +21,20 @@ function refreshZones(){
  const distances={'Dominio público':[8,3],'Servidumbre':[25,8],'Afección':[100,50],'Zona de limitación a la edificabilidad':[50,25]};
  for(const option of zoneInput.options){const d=distances[option.value];if(d)option.textContent=option.value+' ('+(roadTypeInput.value==='av'?d[0]+' m':roadTypeInput.value==='cv'?d[1]+' m':d[0]+' m autovía / '+d[1]+' m convencional')+')'}
 }
+const roadChoice=$('roadChoice');
+function syncRoadChoice(){
+ const v=roadInput.value.trim();
+ const match=Array.from(roadChoice.options).find(o=>o.value&&o.value!=='__other__'&&o.value.toUpperCase()===v.toUpperCase());
+ roadChoice.value=match?match.value:v?'__other__':'';
+ $('roadManualLabel').hidden=roadChoice.value!=='__other__';
+}
+roadChoice.addEventListener('change',()=>{
+ const choice=roadChoice.value;
+ $('roadManualLabel').hidden=choice!=='__other__';
+ roadInput.value=choice==='__other__'?'':choice;
+ suggestRoadType();dirty();
+ if(choice==='__other__')roadInput.focus();
+});
 roadInput.addEventListener('change',suggestRoadType);roadTypeInput.addEventListener('change',refreshZones);
 
 function restoreHistoricalCategory(value){
@@ -70,7 +84,7 @@ function save(){clearTimeout(timer);if(!current)return Promise.resolve(true);col
 function dirty(){if(!current)return;current.state='draft';$('print').disabled=true;$('saveState').textContent='Cambios pendientes';clearTimeout(timer);timer=setTimeout(save,300)}
 async function home(){if(busy)return;if(current&&!(await save()))return;current=null;revoke();show('home');await renderList()}
 async function renderList(){const all=(await list()).sort((a,b)=>b.updated.localeCompare(a.updated));$('draftCount').textContent=all.filter(r=>r.state==='draft').length;$('readyCount').textContent=all.filter(r=>r.state==='ready').length;const q=$('search').value.toLowerCase();const root=$('records');root.replaceChildren();for(const r of all.filter(r=>[ref(r),r.data.road,r.data.pk,r.data.category,r.data.town].join(' ').toLowerCase().includes(q))){const card=el('div',undefined,'record');const title=el('h3',undefined,'road-heading'),road=r.data.road||'Sin carretera';const shield=el('span',road,'road-shield '+(/^AP?-\d+$/i.test(road)?'motorway':/^N-\d+[A-Z]?$/i.test(road)?'national':'other-road'));title.append(shield,el('span',r.data.pk?'PK '+r.data.pk:'Sin PK'));const tag=el('span',r.state==='ready'?'Preparada para revisión':'Borrador','tag '+(r.state==='ready'?'ready-tag':'draft-tag'));const shortRef=el('p',ref(r).slice(0,11).toUpperCase());shortRef.title=ref(r);card.append(title,el('p',r.data.category||'Sin tipo','record-category'),el('p',[r.data.town,r.data.date].filter(Boolean).join(' · ')),tag,shortRef);const row=el('div',undefined,'row');row.append(btn('Abrir',()=>edit(r)),btn('Exportar',()=>exportRecords([r])),btn('Eliminar',async()=>{if(confirm('¿Eliminar esta inspección del dispositivo? Esta acción no se puede deshacer.')){await transaction('readwrite',s=>s.delete(r.id));await renderList()}},'danger'));card.append(row);root.append(card)}if(!root.children.length)root.append(el('p','No hay inspecciones que mostrar.','muted'))}
-async function edit(r){status();revoke();current=r;restoreHistoricalCategory(r.data.category);form.reset();for(const k of fields)if(r.data[k]!==undefined)form.elements.namedItem(k).value=r.data[k];if(r.data.notice===undefined)noticeInput.value='No consta (registro anterior)';refreshNotice();$('ref').textContent=ref(r).slice(0,11).toUpperCase();$('ref').title=ref(r);$('print').disabled=r.state!=='ready';renderGPS();renderPhotos();setupDetails(r);refreshCatalog();if(!r.data.roadType)suggestRoadType();else refreshZones();show('editor');await save()}
+async function edit(r){status();revoke();current=r;restoreHistoricalCategory(r.data.category);form.reset();for(const k of fields)if(r.data[k]!==undefined)form.elements.namedItem(k).value=r.data[k];syncRoadChoice();if(r.data.notice===undefined)noticeInput.value='No consta (registro anterior)';refreshNotice();$('ref').textContent=ref(r).slice(0,11).toUpperCase();$('ref').title=ref(r);$('print').disabled=r.state!=='ready';renderGPS();renderPhotos();setupDetails(r);refreshCatalog();if(!r.data.roadType)suggestRoadType();else refreshZones();show('editor');await save()}
 $('new').onclick=()=>edit({id:id(),state:'draft',created:new Date().toISOString(),updated:new Date().toISOString(),data:{date:dateLocal(),time:timeLocal(),inspector:getProfile(),notice:'No, ninguno'},gps:null,photos:[]});
 $('back').onclick=home;$('settingsOpen').onclick=()=>show('settings');$('settingsBack').onclick=home;$('search').oninput=()=>renderList().catch(e=>status(e.message));form.addEventListener('input',e=>{if(e.target.name)dirty()});form.addEventListener('change',e=>{if(e.target.name)dirty()});$('save').onclick=save;
 function parseDGT(data){
@@ -124,7 +138,7 @@ function renderGPS(){gpsMessage('');$('townStatus').textContent='';$('gpsWide').
 function detectRoad(radius=100){
  if(!current||!navigator.geolocation){gpsMessage('GPS no disponible.');return}
  const rid=current.id,road=form.elements.namedItem('road'),pk=form.elements.namedItem('pk'),town=form.elements.namedItem('town'),source=form.elements.namedItem('pkSource');
- const initial=[road.value,pk.value,town.value,source.value];$('gps').disabled=true;$('gpsWide').disabled=true;$('gpsWide').hidden=true;gpsMessage('Obteniendo GPS…');
+ const initial=[road.value,pk.value,town.value,source.value,roadChoice.value];$('gps').disabled=true;$('gpsWide').disabled=true;$('gpsWide').hidden=true;gpsMessage('Obteniendo GPS…');
  navigator.geolocation.getCurrentPosition(async p=>{
   try{
    if(current?.id!==rid)return;
@@ -143,9 +157,9 @@ function detectRoad(radius=100){
    if(current?.id!==rid||current.gps!==g)return;
    if(!point){gpsMessage('Sin resultado. '+diagnostics.join(' · ')+'. Introduce carretera y PK.');$('gpsWide').hidden=radius>=500;return}
    const message='DGT: '+point.road+' · '+point.pk+(radius>100?' (búsqueda hasta '+radius+' m)':'')+'. Comprueba la propuesta.';
-   if(road.value!==initial[0]||pk.value!==initial[1]||source.value!==initial[3]||road.value.trim()||pk.value.trim()){gpsMessage(message+' No se sustituyen los datos existentes.');return}
+   if(roadChoice.value!==initial[4]||road.value!==initial[0]||pk.value!==initial[1]||source.value!==initial[3]||road.value.trim()||pk.value.trim()){gpsMessage(message+' No se sustituyen los datos existentes.');return}
    if(radius>100&&!confirm(message+' ¿Usar esta propuesta como estimación sin verificar?')){gpsMessage(message+' No aplicada.');return}
-   road.value=point.road;pk.value=point.pk;source.value=point.source;suggestRoadType();
+   road.value=point.road;syncRoadChoice();pk.value=point.pk;source.value=point.source;suggestRoadType();
    dirty();const saved=await save();if(saved&&current?.id===rid)gpsMessage(message);
   }catch(e){if(current?.id===rid)gpsMessage('No se pudo completar la localización. Introduce los datos manualmente.')}
   finally{$('gps').disabled=false;$('gpsWide').disabled=false}
@@ -177,7 +191,7 @@ function finishPK(){const normalized=normalizePK(pkInput.value);if(normalized!==
 pkInput.addEventListener("change",finishPK);
 pkInput.addEventListener("blur",finishPK);
 
-function valid(){pkInput.value=normalizePK(pkInput.value);collect();for(const k of fields){const f=form.elements.namedItem(k);if(f.required&&(!f.value.trim()||!f.checkValidity())){for(let p=f.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;f.reportValidity();f.focus();status('Completa los campos obligatorios y comprueba el formato del PK (ej. 376+250).');return false}}if(['Estimación pendiente de verificar','DGT (PK estimado, sin verificar)','CartoCiudad (PK próximo, sin verificar)'].includes(current.data.pkSource)){status('El PK se considera provisional y figurará así en el acta.')}return true}
+function valid(){pkInput.value=normalizePK(pkInput.value);collect();for(const k of fields){const f=form.elements.namedItem(k);if(f.required&&(!f.value.trim()||!f.checkValidity())){for(let p=f.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;if(f===roadInput&&$('roadManualLabel').hidden){roadChoice.focus()}else{f.reportValidity();f.focus()}status('Completa los campos obligatorios y comprueba el formato del PK (ej. 376+250).');return false}}if(['Estimación pendiente de verificar','DGT (PK estimado, sin verificar)','CartoCiudad (PK próximo, sin verificar)'].includes(current.data.pkSource)){status('El PK se considera provisional y figurará así en el acta.')}return true}
 form.onsubmit=async e=>{e.preventDefault();if(busy||!valid())return;current.state='ready';if(await save()){$('print').disabled=false;status('Inspección preparada para revisión técnica. No se ha remitido ni registrado.');preview()}};
 $('print').onclick=()=>{if(current?.state==='ready')preview()};$('edit').onclick=()=>{revoke();renderPhotos();collapseSections();show('editor')};$('printNow').onclick=async()=>{if(!current||current.state!=='ready')return;const button=$('printNow');button.disabled=true;const originalTitle=document.title;try{await Promise.all(Array.from($('report').querySelectorAll('img')).map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));document.title=pdfFilename(current,reportMode).replace(/\.pdf$/,'');window.print()}finally{button.disabled=false;setTimeout(()=>{document.title=originalTitle},1000)}};
 
