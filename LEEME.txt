@@ -86,3 +86,6 @@ Cabecera Incidencias RCE y Unidad de Carreteras del Estado en Almería, cuatro b
 
 VERSIÓN 2.4.1 — SELECTOR DE CARRETERAS iOS
 Sustituye datalist por select nativo de las seis carreteras habituales ya existentes y opción Otra carretera con introducción manual. Mantiene el valor interno road y la base de datos. Sincroniza selector al abrir inspección y al detectar por DGT, conservando denominaciones no incluidas. El campo manual sigue siendo el campo obligatorio; si está oculto y vacío, validación enfoca el selector. Pendiente prueba móvil.
+
+VERSIÓN 2.4.2 — SIMPLIFICACIÓN DEL PK
+Se elimina el selector de origen del PK. Se conserva el dato interno pkSource, actualizado automáticamente al introducir carretera o PK manualmente o detectar por DGT. Se retira la fila de origen del acta, manteniendo únicamente la advertencia cuando el PK consta como estimado sin verificar. Sin cambios de almacenamiento. Pendiente prueba móvil.
