@@ -139,7 +139,7 @@ async function lookupMunicipality(g){
  return {name,error:name?'':'sin recinto municipal inequívoco'};
  }catch(e){return {name:'',error:e.name==='AbortError'?'tiempo agotado':e.message==='Failed to fetch'||e instanceof TypeError?'conexión no disponible':String(e.message).slice(0,100)}}finally{clearTimeout(t)}
 }
-function renderGPS(){gpsMessage('');$('townStatus').textContent='';$('gpsWide').hidden=true;let g=current.gps;$('coords').textContent=g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · precisión estimada ±${Math.round(g.accuracy)} m · ${fmt(g.at)}`:'Sin posición registrada';$('map').hidden=!g;if(g)$('map').href=`https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`}
+function renderGPS(){gpsMessage('');$('townStatus').textContent='';$('gpsWide').hidden=true;let g=current.gps;$('coords').hidden=!g;$('coords').textContent=g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · precisión estimada ±${Math.round(g.accuracy)} m · ${fmt(g.at)}`:'';$('map').hidden=!g;if(g)$('map').href=`https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`}
 function detectRoad(radius=100){
  if(!current||!navigator.geolocation){gpsMessage('GPS no disponible.');return}
  const rid=current.id,road=form.elements.namedItem('road'),pk=form.elements.namedItem('pk'),town=form.elements.namedItem('town'),source=form.elements.namedItem('pkSource');

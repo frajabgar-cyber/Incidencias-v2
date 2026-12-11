@@ -98,3 +98,6 @@ Resumen de secciones y marcas de cumplimentación (fotos opcionales); PDF A4 gen
 
 VERSIÓN 2.6.0 — GESTIÓN Y PRODUCTIVIDAD
 Nueva visita vinculada a la referencia anterior: copia carretera, PK, margen, municipio, tipo de carretera, zona y categoría, sin copiar GPS, fotos, hechos, datos de terceros, actuaciones ni confirmación de remisión; PK heredado pendiente de verificar. Filtros combinables de carretera, estado, grupo y fecha. Visor de fotos y botones para reordenarlas. Exportación .xlsx local del listado filtrado, con cabecera, filtros y primera fila fija, sin fotos ni interesados. Recordatorio local de copia completa cada siete días, aplazable un día; registra generación, no verifica guardado externo. Conserva campos y base de datos. Importación mantiene referencia de visita, como borrador. Pendiente prueba móvil y apertura del Excel real.
+
+VERSIÓN 2.6.1 — LOCALIZACIÓN MÁS COMPACTA
+Elimina las ayudas visibles de procedencia DGT/IGN y formato del PK. Oculta el texto de ausencia de GPS; conserva coordenadas y avisos cuando proceden. Alinea etiquetas y controles carretera/PK en dos columnas de igual anchura y altura, con placeholder Seleccionar. Sin cambios en detección, máscara PK ni almacenamiento. Pendiente comprobar iPhone.
