@@ -23,12 +23,18 @@ function refreshZones(){
 }
 roadInput.addEventListener('change',suggestRoadType);roadTypeInput.addEventListener('change',refreshZones);
 
+function restoreHistoricalCategory(value){
+ for(const option of categoryInput.querySelectorAll('[data-historical]'))option.remove();
+ if(typeof value==='string'&&value&&!Array.from(categoryInput.options).some(option=>option.value===value)){
+ const option=document.createElement('option');option.value=value;option.textContent=value+' (registro anterior)';option.dataset.historical='true';categoryInput.append(option);
+ }
+}
 function refreshCatalog(){
  const item=catalogV22.get(categoryInput.value),hint=simpleCatalog.get(categoryInput.value)||item?.hint;
  $('catalogReference').hidden=true;$('catalogReference').textContent=item?'Referencia orientativa: '+(item.ref.startsWith('LC')?'':'LC ')+item.ref:'';
  $('catalogHint').hidden=!hint;$('catalogHint').textContent=hint||'';
 }
-categoryInput.addEventListener('change',refreshCatalog);
+categoryInput.addEventListener('change',()=>{for(const option of categoryInput.querySelectorAll('[data-historical]'))if(!option.selected)option.remove();refreshCatalog()});
 
 let db, current=null, pending=Promise.resolve(), revision=0, timer, urls=[], busy=false;
 const status=(s='')=>{$('status').textContent=s};
@@ -64,7 +70,7 @@ function save(){clearTimeout(timer);if(!current)return Promise.resolve(true);col
 function dirty(){if(!current)return;current.state='draft';$('print').disabled=true;$('saveState').textContent='Cambios pendientes';clearTimeout(timer);timer=setTimeout(save,300)}
 async function home(){if(busy)return;if(current&&!(await save()))return;current=null;revoke();show('home');await renderList()}
 async function renderList(){const all=(await list()).sort((a,b)=>b.updated.localeCompare(a.updated));$('draftCount').textContent=all.filter(r=>r.state==='draft').length;$('readyCount').textContent=all.filter(r=>r.state==='ready').length;const q=$('search').value.toLowerCase();const root=$('records');root.replaceChildren();for(const r of all.filter(r=>[ref(r),r.data.road,r.data.pk,r.data.category,r.data.town].join(' ').toLowerCase().includes(q))){const card=el('div',undefined,'record');const title=el('h3',undefined,'road-heading'),road=r.data.road||'Sin carretera';const shield=el('span',road,'road-shield '+(/^AP?-\d+$/i.test(road)?'motorway':/^N-\d+[A-Z]?$/i.test(road)?'national':'other-road'));title.append(shield,el('span',r.data.pk?'PK '+r.data.pk:'Sin PK'));const tag=el('span',r.state==='ready'?'Preparada para revisión':'Borrador','tag '+(r.state==='ready'?'ready-tag':'draft-tag'));const shortRef=el('p',ref(r).slice(0,11).toUpperCase());shortRef.title=ref(r);card.append(title,el('p',r.data.category||'Sin tipo','record-category'),el('p',[r.data.town,r.data.date].filter(Boolean).join(' · ')),tag,shortRef);const row=el('div',undefined,'row');row.append(btn('Abrir',()=>edit(r)),btn('Exportar',()=>exportRecords([r])),btn('Eliminar',async()=>{if(confirm('¿Eliminar esta inspección del dispositivo? Esta acción no se puede deshacer.')){await transaction('readwrite',s=>s.delete(r.id));await renderList()}},'danger'));card.append(row);root.append(card)}if(!root.children.length)root.append(el('p','No hay inspecciones que mostrar.','muted'))}
-async function edit(r){status();revoke();current=r;form.reset();for(const k of fields)if(r.data[k]!==undefined)form.elements.namedItem(k).value=r.data[k];if(r.data.notice===undefined)noticeInput.value='No consta (registro anterior)';refreshNotice();$('ref').textContent=ref(r).slice(0,11).toUpperCase();$('ref').title=ref(r);$('print').disabled=r.state!=='ready';renderGPS();renderPhotos();setupDetails(r);refreshCatalog();if(!r.data.roadType)suggestRoadType();else refreshZones();show('editor');await save()}
+async function edit(r){status();revoke();current=r;restoreHistoricalCategory(r.data.category);form.reset();for(const k of fields)if(r.data[k]!==undefined)form.elements.namedItem(k).value=r.data[k];if(r.data.notice===undefined)noticeInput.value='No consta (registro anterior)';refreshNotice();$('ref').textContent=ref(r).slice(0,11).toUpperCase();$('ref').title=ref(r);$('print').disabled=r.state!=='ready';renderGPS();renderPhotos();setupDetails(r);refreshCatalog();if(!r.data.roadType)suggestRoadType();else refreshZones();show('editor');await save()}
 $('new').onclick=()=>edit({id:id(),state:'draft',created:new Date().toISOString(),updated:new Date().toISOString(),data:{date:dateLocal(),time:timeLocal(),inspector:getProfile(),notice:'No, ninguno'},gps:null,photos:[]});
 $('back').onclick=home;$('settingsOpen').onclick=()=>show('settings');$('settingsBack').onclick=home;$('search').oninput=()=>renderList().catch(e=>status(e.message));form.addEventListener('input',e=>{if(e.target.name)dirty()});form.addEventListener('change',e=>{if(e.target.name)dirty()});$('save').onclick=save;
 function parseDGT(data){
