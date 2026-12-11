@@ -22,6 +22,9 @@ function refreshZones(){
  for(const option of zoneInput.options){const d=distances[option.value];if(d)option.textContent=option.value+' ('+(roadTypeInput.value==='av'?d[0]+' m':roadTypeInput.value==='cv'?d[1]+' m':d[0]+' m autovía / '+d[1]+' m convencional')+')'}
 }
 const roadChoice=$('roadChoice');
+function markManualPK(){form.elements.namedItem('pkSource').value='Introducción manual'}
+form.elements.namedItem('pk').addEventListener('input',markManualPK);
+roadInput.addEventListener('input',markManualPK);
 function syncRoadChoice(){
  const v=roadInput.value.trim();
  const match=Array.from(roadChoice.options).find(o=>o.value&&o.value!=='__other__'&&o.value.toUpperCase()===v.toUpperCase());
@@ -31,7 +34,7 @@ function syncRoadChoice(){
 roadChoice.addEventListener('change',()=>{
  const choice=roadChoice.value;
  $('roadManualLabel').hidden=choice!=='__other__';
- roadInput.value=choice==='__other__'?'':choice;
+ roadInput.value=choice==='__other__'?'':choice;markManualPK();
  suggestRoadType();dirty();
  if(choice==='__other__')roadInput.focus();
 });
@@ -79,7 +82,7 @@ form.addEventListener('change',refreshIdentity);
 function revoke(){urls.forEach(URL.revokeObjectURL);urls=[]}
 function objectURL(blob){const url=URL.createObjectURL(blob);urls.push(url);return url}
 function show(name){for(const x of ['home','editor','preview','settings'])$(x).hidden=x!==name;$('settingsOpen').hidden=name!=='home';document.body.classList.toggle('editing',name==='editor');window.scrollTo(0,0)}
-function collect(){if(!current)return;for(const k of fields)current.data[k]=form.elements.namedItem(k).value;}
+function collect(){if(!current)return;const pk=form.elements.namedItem('pk'),source=form.elements.namedItem('pkSource');if(pk.value.trim()&&!source.value)source.value='Introducción manual';for(const k of fields)current.data[k]=form.elements.namedItem(k).value;}
 function save(){clearTimeout(timer);if(!current)return Promise.resolve(true);collect();const r=structuredClone(current),rev=++revision;r.updated=new Date().toISOString();current.updated=r.updated;$('saveState').textContent='Guardando…';pending=pending.catch(()=>{}).then(()=>store(r)).then(()=>{if(rev===revision)$('saveState').textContent='✓ Guardado en este dispositivo';return true}).catch(e=>{status('No se pudo guardar: '+e.message+'. No cierres la página; libera espacio y vuelve a intentar.');$('saveState').textContent='Cambios sin guardar';return false});return pending}
 function dirty(){if(!current)return;current.state='draft';$('print').disabled=true;$('saveState').textContent='Cambios pendientes';clearTimeout(timer);timer=setTimeout(save,300)}
 async function home(){if(busy)return;if(current&&!(await save()))return;current=null;revoke();show('home');await renderList()}
@@ -228,10 +231,10 @@ function renderActa(root,r){
  reportHeading(root,'01','IDENTIFICACIÓN Y LOCALIZACIÓN');
  reportGrid(root,[['Carretera',d.road],['Punto kilométrico',d.pk],['Municipio',d.town],['Margen (PK creciente)',d.margin==='Ambos'?'Ambos márgenes':d.margin],['Zona afectada',d.zone],['Vigilante',d.inspector]]);
  const geo=el('div',undefined,'report-geo');
- geo.append(el('p','Origen / verificación del PK: '+(d.pkSource||'No consta')));
+ if(['Estimación pendiente de verificar','DGT (PK estimado, sin verificar)','CartoCiudad (PK próximo, sin verificar)'].includes(d.pkSource))geo.append(el('p','PK estimado, pendiente de verificar.'));
  if(r.gps)geo.append(el('p','GPS de la inspección: '+r.gps.lat.toFixed(6)+', '+r.gps.lon.toFixed(6)+' · precisión estimada ±'+Math.round(r.gps.accuracy)+' m · '+fmt(r.gps.at)));
  if(d.direction&&!['No determinado','Sin determinar'].includes(d.direction))geo.append(el('p','Sentido (dato anterior): '+d.direction));
- root.append(geo);
+ if(geo.children.length)root.append(geo);
  reportHeading(root,'02','HECHOS CONSTATADOS');
  root.append(el('p',d.category||'Sin tipo','report-category'),el('p',d.description||'Sin descripción','report-description'));
  if(d.priority&&d.priority!=='Ordinaria')root.append(el('p','Prioridad operativa: '+d.priority,'report-priority'));
