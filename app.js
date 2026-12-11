@@ -5,7 +5,7 @@ const catalogV22=new Map([["Actuaciones en dominio público",{"ref":"41.2.a / 41
 const simpleCatalog=new Map([["Obras e instalaciones","Tipo de obra, dimensiones, distancia y estado de ejecución."],["Usos y ocupaciones","Actividad, superficie ocupada, distancia y circunstancias."],["Accesos","Construcción, modificación o cambio de uso; estado y autorización."],["Publicidad y carteles","Mensaje, soporte, dimensiones, distancia, visibilidad cuando proceda y requerimientos previos."],["Vertidos y depósitos","Material, extensión, volumen estimado y ubicación."],["Daños a la carretera","Elemento afectado, alcance, funcionalidad y riesgo observado."],["Servicios afectados","Servicio, obligación o requerimiento y estado de cumplimiento."],["Otros","Descripción objetiva de los hechos, incluidas incidencias de concesiones."]]);
 const categoryInput=form.elements.namedItem('category');
 const roadTypeInput=form.elements.namedItem('roadType'),roadInput=form.elements.namedItem('road'),zoneInput=form.elements.namedItem('zone');
-function suggestRoadType(){const road=roadInput.value.trim().toUpperCase();if(/^(?:A-7|A-92|AP-7|AL-14)$/.test(road))roadTypeInput.value='av';else if(/^N-\d+[A-Z]?$/.test(road))roadTypeInput.value='cv';else roadTypeInput.value='';refreshZones()}
+function suggestRoadType(){const road=roadInput.value.trim().toUpperCase();if(/^(?:A-7|A-92|AP-7)$/.test(road))roadTypeInput.value='av';else if(/^(?:N-340A?|N-347)$/.test(road))roadTypeInput.value='cv';else roadTypeInput.value='';refreshZones()}
 function refreshZones(){
  const distances={'Dominio público':[8,3],'Servidumbre':[25,8],'Afección':[100,50],'Zona de limitación a la edificabilidad':[50,25]};
  for(const option of zoneInput.options){const d=distances[option.value];if(d)option.textContent=option.value+' ('+(roadTypeInput.value==='av'?d[0]+' m':roadTypeInput.value==='cv'?d[1]+' m':d[0]+' m autovía / '+d[1]+' m convencional')+')'}
@@ -96,7 +96,7 @@ async function lookupMunicipality(g){
  for(const unit of xml.getElementsByTagNameNS('*','AdministrativeUnit')){
  const level=unit.getElementsByTagNameNS('*','nationalLevel')[0],code=unit.getElementsByTagNameNS('*','nationalCode')[0]?.textContent?.trim()||'';
  const href=level?.getAttributeNS('http://www.w3.org/1999/xlink','href')||'';
- if(!/4thOrder$/i.test(href)&&!/^\d{5}$/.test(code))continue;
+ if(href?!/4thOrder\/?$/i.test(href):!/^\d{5}$/.test(code))continue;
  const name=unit.getElementsByTagNameNS('*','spelling')[0]?.getElementsByTagNameNS('*','text')[0]?.textContent?.trim();
  if(name)names.add(name.slice(0,100));
  }
