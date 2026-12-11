@@ -80,3 +80,6 @@ Elimina las opciones históricas ocultas del HTML del selector de categoría. So
 
 VERSIÓN 2.3.4 — ACTUALIZACIONES Y CACHÉ
 Navegación online con prioridad de red sin caché HTTP; fallback a HTML precargado offline. JS y CSS versionados. Comprobación del service worker al abrir y volver a primer plano. Aviso de actualización con activación voluntaria tras guardar el registro; no se borra IndexedDB. Para pasar desde un worker antiguo cache-first puede ser necesario cerrar todas las ventanas de la app y Safari y abrir la URL versionada. Pendiente comprobar dispositivo.
+
+VERSIÓN 2.4.0 — ACTA Y REVISIÓN TÉCNICA
+Cabecera Incidencias RCE y Unidad de Carreteras del Estado en Almería, cuatro bloques compactos, referencia corta visible e identificador completo al pie, PK provisional identificado mediante fuente, GPS y precisión, campos opcionales sin valor omitidos, prioridad ordinaria omitida, fotos de dos en dos sin recorte y firma pendiente. Revisión técnica en vista imprimible independiente, conserva datos y referencias históricas. Impresión nativa A4 con estilos de salto; nombre sugerido y título temporal para PDF, sujeto al navegador. No se garantiza número de páginas ni nombre final en iOS. Sin firma electrónica ni registro. Campos y almacenamiento sin cambios. Pendientes prueba real de impresión y verificación móvil.
