@@ -83,3 +83,6 @@ Navegación online con prioridad de red sin caché HTTP; fallback a HTML precarg
 
 VERSIÓN 2.4.0 — ACTA Y REVISIÓN TÉCNICA
 Cabecera Incidencias RCE y Unidad de Carreteras del Estado en Almería, cuatro bloques compactos, referencia corta visible e identificador completo al pie, PK provisional identificado mediante fuente, GPS y precisión, campos opcionales sin valor omitidos, prioridad ordinaria omitida, fotos de dos en dos sin recorte y firma pendiente. Revisión técnica en vista imprimible independiente, conserva datos y referencias históricas. Impresión nativa A4 con estilos de salto; nombre sugerido y título temporal para PDF, sujeto al navegador. No se garantiza número de páginas ni nombre final en iOS. Sin firma electrónica ni registro. Campos y almacenamiento sin cambios. Pendientes prueba real de impresión y verificación móvil.
+
+VERSIÓN 2.4.1 — SELECTOR DE CARRETERAS iOS
+Sustituye datalist por select nativo de las seis carreteras habituales ya existentes y opción Otra carretera con introducción manual. Mantiene el valor interno road y la base de datos. Sincroniza selector al abrir inspección y al detectar por DGT, conservando denominaciones no incluidas. El campo manual sigue siendo el campo obligatorio; si está oculto y vacío, validación enfoca el selector. Pendiente prueba móvil.
