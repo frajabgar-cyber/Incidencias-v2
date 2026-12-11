@@ -56,3 +56,6 @@ Teclado numérico. Al terminar de editar, las tres últimas cifras son metros y 
 
 VERSIÓN 2.2.3 — MÁSCARA PK EN DIRECTO
 Al introducir tres cifras se inserta + inmediatamente y se mantiene el cursor después del signo. Para kilómetros inferiores a 100 usar ceros iniciales (005000). Se normaliza al salir del campo; se mantienen PK existentes y DGT. Retroceso sobre el separador elimina la cifra anterior. Pendiente prueba del teclado iPhone.
+
+VERSIÓN 2.2.4 — PK Y CACHÉ
+Refuerza la máscara de entrada con eventos input y keyup, sin depender de beforeinput ni de isComposing. Actualiza la referencia del script con versión para evitar mezcla de HTML nuevo y JS antiguo; mantiene caché offline. La causa exacta del fallo en iPhone no está confirmada. Pendiente prueba real.
