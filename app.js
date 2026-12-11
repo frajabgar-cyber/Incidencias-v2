@@ -85,23 +85,22 @@ function dgtURL(g,radius,projected=false){
  return 'https://gis.dgt.es/server/rest/services/Geoprocesos/XYaPK/GPServer/XYaPK/execute?'+p;
 }
 
+function insideRing(p,ring){let inside=false;for(let i=0,k=ring.length-1;i<ring.length;k=i++){const [x,y]=ring[i],[a,b]=ring[k];if((y>p[1])!==(b>p[1])&&p[0]<(a-x)*(p[1]-y)/(b-y)+x)inside=!inside}return inside}
+function insideGeometry(p,g){const polygons=g?.type==='Polygon'?[g.coordinates]:g?.type==='MultiPolygon'?g.coordinates:[];return polygons.some(poly=>poly.length&&insideRing(p,poly[0])&&!poly.slice(1).some(ring=>insideRing(p,ring)))}
+function municipalityFromGeoJSON(data,g){const names=new Set();for(const f of data.features||[]){const p=f.properties||{};if(p.nationallevelname!=='Municipio'&&!/4thOrder\/?$/i.test(p.nationallevel||''))continue;if(typeof p.nameunit==='string'&&insideGeometry([g.lon,g.lat],f.geometry))names.add(p.nameunit.trim())}return names.size===1?[...names][0]:''}
 async function lookupMunicipality(g){
- const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
  try{
- const filter='<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:au="http://inspire.ec.europa.eu/schemas/au/4.0" xmlns:gml="http://www.opengis.net/gml/3.2"><fes:Intersects><fes:ValueReference>au:geometry</fes:ValueReference><gml:Point gml:id="gps" srsName="urn:ogc:def:crs:EPSG::4326"><gml:pos>'+g.lat.toFixed(7)+' '+g.lon.toFixed(7)+'</gml:pos></gml:Point></fes:Intersects></fes:Filter>';
- const params=new URLSearchParams({service:'WFS',version:'2.0.0',request:'GetFeature',typeNames:'au:AdministrativeUnit',filter,propertyName:'au:name,au:nationalLevel,au:nationalCode',count:'20'});
- const res=await fetch('https://www.ign.es/wfs-inspire/unidades-administrativas?'+params,{signal:c.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)return '';
- const xml=new DOMParser().parseFromString(await res.text(),'application/xml');if(xml.getElementsByTagNameNS('*','Exception').length||xml.getElementsByTagName('parsererror').length)return '';
- const names=new Set();
- for(const unit of xml.getElementsByTagNameNS('*','AdministrativeUnit')){
- const level=unit.getElementsByTagNameNS('*','nationalLevel')[0],code=unit.getElementsByTagNameNS('*','nationalCode')[0]?.textContent?.trim()||'';
- const href=level?.getAttributeNS('http://www.w3.org/1999/xlink','href')||'';
- if(href?!/4thOrder\/?$/i.test(href):!/^\d{5}$/.test(code))continue;
- const name=unit.getElementsByTagNameNS('*','spelling')[0]?.getElementsByTagNameNS('*','text')[0]?.textContent?.trim();
- if(name)names.add(name.slice(0,100));
- }
- return names.size===1?[...names][0]:'';
- }catch{return ''}finally{clearTimeout(t)}
+ const e=0.00001;
+ const params=new URLSearchParams({bbox:[g.lon-e,g.lat-e,g.lon+e,g.lat+e].join(','),limit:'50',f:'json'});
+ const res=await fetch('https://api-features.ign.es/collections/administrativeunit/items?'+params,{signal:c.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+ if(!res.ok)throw Error('HTTP '+res.status);
+ const data=await res.json();
+ if(!Array.isArray(data.features))throw Error('respuesta inesperada');
+ if(data.links?.some(l=>l.rel==='next'))throw Error('demasiados recintos');
+ const name=municipalityFromGeoJSON(data,g);
+ return {name,error:name?'':'sin recinto municipal inequívoco'};
+ }catch(e){return {name:'',error:e.name==='AbortError'?'tiempo agotado':e.message==='Failed to fetch'||e instanceof TypeError?'conexión no disponible':String(e.message).slice(0,100)}}finally{clearTimeout(t)}
 }
 function renderGPS(){gpsMessage('');$('townStatus').textContent='';$('gpsWide').hidden=true;let g=current.gps;$('coords').textContent=g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · precisión estimada ±${Math.round(g.accuracy)} m · ${fmt(g.at)}`:'Sin posición registrada';$('map').hidden=!g;if(g)$('map').href=`https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`}
 function detectRoad(radius=100){
@@ -115,7 +114,7 @@ function detectRoad(radius=100){
    current.gps=g;renderGPS();dirty();if(!await save())return;
    if(current?.id!==rid)return;
    if(!navigator.onLine){gpsMessage('GPS registrado. Sin conexión: introduce carretera y PK.');return}
-   $('townStatus').textContent='Consultando municipio IGN…';lookupMunicipality(g).then(async name=>{if(current?.id!==rid||current.gps!==g)return;if(town.value!==initial[2]||town.value.trim()){$('townStatus').textContent='Municipio introducido conservado.';return}if(!name){$('townStatus').textContent='Municipio no identificado: introducir manualmente.';return}town.value=name;dirty();await save();if(current?.id===rid&&current.gps===g)$('townStatus').textContent='Municipio IGN: comprobar.';});
+   $('townStatus').textContent='Consultando municipio IGN…';lookupMunicipality(g).then(async ({name,error})=>{if(current?.id!==rid||current.gps!==g)return;if(town.value!==initial[2]||town.value.trim()){$('townStatus').textContent='Municipio introducido conservado.';return}if(!name){$('townStatus').textContent='IGN: '+error+'. Introducir municipio manualmente.';return}town.value=name;dirty();await save();if(current?.id===rid&&current.gps===g)$('townStatus').textContent='Municipio IGN: comprobar.';});
    let point=null,diagnostics=[];
    gpsMessage('Consultando DGT…');
    for(const projected of [false,true]){
