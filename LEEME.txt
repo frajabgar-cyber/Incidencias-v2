@@ -65,3 +65,6 @@ Sustituye consulta WFS XML por OGC API Features de unidades administrativas IGN.
 
 VERSIÓN 2.2.6 — AVISOS Y ACTUACIONES
 Desplegable Aviso realizado: No, ninguno (predeterminado para nuevas inspecciones), Sí, verbalmente, Sí, por escrito, Sí, verbalmente y por escrito. Destinatario visible solo si se realizó aviso; referencia visible solo si fue escrito. Se conserva action como Otras actuaciones realizadas y el texto previo. Registros anteriores sin aviso estructurado se muestran como No consta (registro anterior), sin inferir su modalidad. Los campos complementarios ocultos no se imprimen; conservan sus valores si el usuario vuelve a seleccionar la modalidad. Sin cambio de IndexedDB. Prueba móvil pendiente.
+
+VERSIÓN 2.3.0 — IDENTIDAD RCE
+Isotipo aportado por el usuario (PNG reducido a 64 px encapsulado en SVG con fondo azul), cabecera compacta, ajustes independientes, leyendas con iconos, tarjetas con cajetines orientativos, referencia abreviada solo visual (identificador completo en datos y acta), botonera inferior fija. Mantiene manifest id, scope, IndexedDB y campos. iOS puede conservar el icono instalado y no admitir SVG como apple-touch-icon; pendiente comprobar y sustituir por PNG de alta resolución. Pendiente prueba visual y funcional móvil. Sin declaración de homologación institucional.

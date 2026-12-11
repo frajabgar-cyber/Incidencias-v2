@@ -1,1 +1,19 @@
-{"id":"./","name":"UCE Almería · Incidencias 2.0 piloto","short_name":"Incidencias 2","lang":"es","start_url":"./","scope":"./","display":"standalone","background_color":"#edf2f7","theme_color":"#10243d","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}]}
+{
+  "id": "./",
+  "name": "Incidencias RCE · Almería",
+  "short_name": "Incidencias RCE",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#10243d",
+  "icons": [
+    {
+      "src": "rce-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
