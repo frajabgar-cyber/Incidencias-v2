@@ -84,12 +84,12 @@ form.addEventListener('change',refreshIdentity);
 function revoke(){urls.forEach(URL.revokeObjectURL);urls=[]}
 function objectURL(blob){const url=URL.createObjectURL(blob);urls.push(url);return url}
 function show(name){for(const x of ['home','editor','preview','settings'])$(x).hidden=x!==name;$('settingsOpen').hidden=name!=='home';document.body.classList.toggle('editing',name==='editor');window.scrollTo(0,0)}
-function collect(){if(!current)return;roadInput.value=normalizeRoad(roadInput.value);const pk=form.elements.namedItem('pk'),source=form.elements.namedItem('pkSource');if(pk.value.trim()&&!source.value)source.value='Introducción manual';for(const k of fields)current.data[k]=form.elements.namedItem(k).value;}
+function collect(){if(!current)return;refreshSectionHints();roadInput.value=normalizeRoad(roadInput.value);const pk=form.elements.namedItem('pk'),source=form.elements.namedItem('pkSource');if(pk.value.trim()&&!source.value)source.value='Introducción manual';for(const k of fields)current.data[k]=form.elements.namedItem(k).value;}
 function save(){clearTimeout(timer);if(!current)return Promise.resolve(true);collect();const r=structuredClone(current),rev=++revision;r.updated=new Date().toISOString();current.updated=r.updated;$('saveState').textContent='Guardando…';pending=pending.catch(()=>{}).then(()=>store(r)).then(()=>{if(rev===revision)$('saveState').textContent='✓ Guardado en este dispositivo';return true}).catch(e=>{status('No se pudo guardar: '+e.message+'. No cierres la página; libera espacio y vuelve a intentar.');$('saveState').textContent='Cambios sin guardar';return false});return pending}
-function dirty(){if(!current)return;current.state='draft';$('print').disabled=true;$('saveState').textContent='Cambios pendientes';clearTimeout(timer);timer=setTimeout(save,300)}
+function dirty(){if(!current)return;current.state='draft';delete current.remittance;refreshSectionHints();$('print').disabled=true;$('saveState').textContent='Cambios pendientes';clearTimeout(timer);timer=setTimeout(save,300)}
 async function home(){if(busy)return;if(current&&!(await save()))return;current=null;revoke();show('home');await renderList()}
-async function renderList(){const all=(await list()).sort((a,b)=>b.updated.localeCompare(a.updated));$('draftCount').textContent=all.filter(r=>r.state==='draft').length;$('readyCount').textContent=all.filter(r=>r.state==='ready').length;const q=$('search').value.toLowerCase();const root=$('records');root.replaceChildren();for(const r of all.filter(r=>[ref(r),r.data.road,r.data.pk,r.data.category,r.data.town].join(' ').toLowerCase().includes(q))){const card=el('div',undefined,'record');const title=el('h3',undefined,'road-heading'),road=normalizeRoad(r.data.road)||'Sin carretera';const shield=el('span',road,'road-shield '+(/^AP?-\d+$/i.test(road)?'motorway':/^N-\d+[A-Z]?$/i.test(road)?'national':'other-road'));title.append(shield,el('span',r.data.pk?'PK '+r.data.pk:'Sin PK'));const tag=el('span',r.state==='ready'?'Preparada para revisión':'Borrador','tag '+(r.state==='ready'?'ready-tag':'draft-tag'));const shortRef=el('p',ref(r).slice(0,11).toUpperCase());shortRef.title=ref(r);card.append(title,el('p',r.data.category||'Sin tipo','record-category'),el('p',[r.data.town,r.data.date].filter(Boolean).join(' · ')),tag,shortRef);const row=el('div',undefined,'row');row.append(btn('Abrir',()=>edit(r)),btn('Exportar',()=>exportRecords([r])),btn('Eliminar',async()=>{if(confirm('¿Eliminar esta inspección del dispositivo? Esta acción no se puede deshacer.')){await transaction('readwrite',s=>s.delete(r.id));await renderList()}},'danger'));card.append(row);root.append(card)}if(!root.children.length)root.append(el('p','No hay inspecciones que mostrar.','muted'))}
-async function edit(r){status();revoke();current=r;restoreHistoricalCategory(r.data.category);form.reset();for(const k of fields)if(r.data[k]!==undefined)form.elements.namedItem(k).value=r.data[k];syncRoadChoice();if(r.data.notice===undefined)noticeInput.value='No consta (registro anterior)';refreshNotice();$('ref').textContent=ref(r).slice(0,11).toUpperCase();$('ref').title=ref(r);$('print').disabled=r.state!=='ready';renderGPS();renderPhotos();setupDetails(r);refreshCatalog();if(!r.data.roadType)suggestRoadType();else refreshZones();show('editor');await save()}
+async function renderList(){const all=(await list()).sort((a,b)=>b.updated.localeCompare(a.updated));$('draftCount').textContent=all.filter(r=>r.state==='draft').length;$('readyCount').textContent=all.filter(r=>r.state==='ready'&&!r.remittance).length;$('sentCount').textContent=all.filter(r=>r.state==='ready'&&r.remittance).length;const q=$('search').value.toLowerCase();const root=$('records');root.replaceChildren();for(const r of all.filter(r=>[ref(r),r.data.road,r.data.pk,r.data.category,r.data.town].join(' ').toLowerCase().includes(q))){const card=el('div',undefined,'record');const title=el('h3',undefined,'road-heading'),road=normalizeRoad(r.data.road)||'Sin carretera';const shield=el('span',road,'road-shield '+(/^AP?-\d+$/i.test(road)?'motorway':/^N-\d+[A-Z]?$/i.test(road)?'national':'other-road'));title.append(shield,el('span',r.data.pk?'PK '+r.data.pk:'Sin PK'));const tag=el('span',r.state==='ready'?(r.remittance?'Remitida · confirmación manual':'Preparada para revisión'):'Borrador','tag '+(r.state==='ready'?(r.remittance?'sent-tag':'ready-tag'):'draft-tag'));const shortRef=el('p',ref(r).slice(0,11).toUpperCase());shortRef.title=ref(r);card.append(title,el('p',r.data.category||'Sin tipo','record-category'),el('p',[r.data.town,r.data.date].filter(Boolean).join(' · ')),tag,shortRef);const row=el('div',undefined,'row');row.append(btn('Abrir',()=>edit(r)),btn('Exportar',()=>exportRecords([r])),btn('Eliminar',async()=>{if(confirm('¿Eliminar esta inspección del dispositivo? Esta acción no se puede deshacer.')){await transaction('readwrite',s=>s.delete(r.id));await renderList()}},'danger'));card.append(row);root.append(card)}if(!root.children.length)root.append(el('p','No hay inspecciones que mostrar.','muted'))}
+async function edit(r){status();revoke();current=r;restoreHistoricalCategory(r.data.category);form.reset();for(const k of fields)if(r.data[k]!==undefined)form.elements.namedItem(k).value=r.data[k];syncRoadChoice();if(r.data.notice===undefined)noticeInput.value='No consta (registro anterior)';refreshNotice();$('ref').textContent=ref(r).slice(0,11).toUpperCase();$('ref').title=ref(r);$('print').disabled=r.state!=='ready';renderGPS();renderPhotos();setupDetails(r);refreshCatalog();if(!r.data.roadType)suggestRoadType();else refreshZones();refreshSectionHints();show('editor');await save()}
 $('new').onclick=()=>edit({id:id(),state:'draft',created:new Date().toISOString(),updated:new Date().toISOString(),data:{date:dateLocal(),time:timeLocal(),inspector:getProfile(),notice:'No, ninguno'},gps:null,photos:[]});
 $('back').onclick=home;$('settingsOpen').onclick=()=>show('settings');$('settingsBack').onclick=home;$('search').oninput=()=>renderList().catch(e=>status(e.message));form.addEventListener('input',e=>{if(e.target.name)dirty()});form.addEventListener('change',e=>{if(e.target.name)dirty()});$('save').onclick=save;
 function parseDGT(data){
@@ -197,8 +197,8 @@ pkInput.addEventListener("change",finishPK);
 pkInput.addEventListener("blur",finishPK);
 
 function valid(){pkInput.value=normalizePK(pkInput.value);collect();for(const k of fields){const f=form.elements.namedItem(k);if(f.required&&(!f.value.trim()||!f.checkValidity())){for(let p=f.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;if(f===roadInput&&$('roadManualLabel').hidden){roadChoice.focus()}else{f.reportValidity();f.focus()}status('Completa los campos obligatorios y comprueba el formato del PK (ej. 376+250).');return false}}if(['Estimación pendiente de verificar','DGT (PK estimado, sin verificar)','CartoCiudad (PK próximo, sin verificar)'].includes(current.data.pkSource)){status('El PK se considera provisional y figurará así en el acta.')}return true}
-form.onsubmit=async e=>{e.preventDefault();if(busy||!valid())return;current.state='ready';if(await save()){$('print').disabled=false;status('Inspección preparada para revisión técnica. No se ha remitido ni registrado.');preview()}};
-$('print').onclick=()=>{if(current?.state==='ready')preview()};$('edit').onclick=()=>{revoke();renderPhotos();collapseSections();show('editor')};$('printNow').onclick=async()=>{if(!current||current.state!=='ready')return;const button=$('printNow');button.disabled=true;const originalTitle=document.title;try{await Promise.all(Array.from($('report').querySelectorAll('img')).map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));document.title=pdfFilename(current,reportMode).replace(/\.pdf$/,'');window.print()}finally{button.disabled=false;setTimeout(()=>{document.title=originalTitle},1000)}};
+form.onsubmit=async e=>{e.preventDefault();if(busy||!valid())return;current.state='ready';refreshSectionHints();if(await save()){$('print').disabled=false;status('Inspección preparada para revisión técnica. No se ha remitido ni registrado.');preview()}};
+$('print').onclick=()=>{if(current?.state==='ready')preview()};$('edit').onclick=()=>{resetSharePanel('review');revoke();renderPhotos();collapseSections();show('editor')};$('printNow').onclick=async()=>{if(!current||current.state!=='ready')return;const button=$('printNow');button.disabled=true;const originalTitle=document.title;try{await Promise.all(Array.from($('report').querySelectorAll('img')).map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));document.title=pdfFilename(current,reportMode).replace(/\.pdf$/,'');window.print()}finally{button.disabled=false;setTimeout(()=>{document.title=originalTitle},1000)}};
 
 let reportMode='acta';
 function reportShortRef(r){return ref(r).slice(0,11).toUpperCase()}
@@ -275,7 +275,7 @@ function renderReport(mode){
  reportMode=mode;const r=current,root=$('report');root.replaceChildren();reportHeader(root,r,mode);
  if(mode==='review')renderTechnical(root,r);else renderActa(root,r);
  $('actaView').setAttribute('aria-pressed',String(mode==='acta'));$('reviewView').setAttribute('aria-pressed',String(mode==='review'));
- $('pdfName').textContent='Nombre sugerido del PDF: '+pdfFilename(r,mode);
+ $('pdfName').textContent='Nombre del PDF: '+pdfFilename(r,mode);resetSharePanel(mode);
 }
 function preview(){if(!current||current.state!=='ready')return;revoke();renderReport('acta');show('preview')}
 $('actaView').onclick=()=>{revoke();renderReport('acta')};
@@ -307,3 +307,57 @@ async function configureUpdates(){
  offer();if(navigator.onLine)reg.update().catch(()=>{});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine)reg.update().catch(()=>{})});
 }
+
+function refreshSectionHints(){
+ if(!current)return;
+ const get=k=>form.elements.namedItem(k).value.trim(),pk=get('pk'),road=normalizeRoad(get('road')),margin=get('margin'),n=current.photos.length;
+ const items=[
+ [[road,pk?'PK '+pk:'',margin&&margin!=='Sin determinar'?'Margen '+margin.toLowerCase():''].filter(Boolean).join(' · ')||'Pendiente de localizar',!!road&&/^\d{1,4}\+\d{3}$/.test(pk)],
+ [get('category')||'Pendiente de describir',!!get('category')&&!!get('description')],
+ [n?n+' fotografía'+(n===1?' incorporada':'s incorporadas'):'Sin fotografías',n>0],
+ [current.state==='ready'?(current.remittance?'Remitida · confirmación manual':'Acta preparada'):'Pendiente de preparar',current.state==='ready']
+ ];
+ for(const [i,[hint,done]] of items.entries()){$('sectionHint'+(i+1)).textContent=hint;const mark=$('sectionCheck'+(i+1));mark.textContent=done?'✓':'○';mark.classList.toggle('complete',done)}
+}
+let preparedPdf=null,pdfGeneration=0;
+function resetSharePanel(mode){
+ pdfGeneration++;preparedPdf=null;$('sharePanel').hidden=mode!=='acta';$('generatePDF').hidden=false;$('generatePDF').disabled=false;$('sharePDF').hidden=true;$('downloadPDF').hidden=true;$('shareStatus').textContent='';refreshRemittance();
+}
+function refreshRemittance(){
+ const sent=current?.remittance;
+ $('sentStatus').textContent=sent?'Remisión declarada: '+fmt(sent.at)+' · '+sent.channel:'Sin remisión confirmada.';
+ $('markSent').textContent=sent?'Anular confirmación':'Confirmar remisión';
+}
+$('generatePDF').onclick=async()=>{
+ if(!current||current.state!=='ready'||reportMode!=='acta')return;
+ const token=++pdfGeneration,record=current,button=$('generatePDF');button.disabled=true;$('shareStatus').textContent='Generando PDF en el dispositivo…';
+ try{
+  const blob=await createRcePdf($('report'));if(token!==pdfGeneration||current!==record||reportMode!=='acta'||current.state!=='ready')return;
+  preparedPdf=new File([blob],pdfFilename(record,'acta'),{type:'application/pdf'});
+  let shareable=false;try{shareable=typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[preparedPdf]})}catch{}
+  $('sharePDF').hidden=!shareable;$('downloadPDF').hidden=false;button.hidden=true;
+  $('shareStatus').textContent=shareable?'PDF preparado. Elige WhatsApp, correo u otra aplicación autorizada.':'PDF preparado. Guárdalo y compártelo desde Archivos.';
+ }catch(e){if(token===pdfGeneration)$('shareStatus').textContent='No se pudo generar el PDF: '+e.message+'. Utiliza Imprimir / PDF.'}
+ finally{if(token===pdfGeneration)button.disabled=false}
+};
+$('sharePDF').onclick=async()=>{
+ if(!preparedPdf||!current||current.state!=='ready'||reportMode!=='acta')return;
+ try{await navigator.share({files:[preparedPdf]});$('shareStatus').textContent='Menú de compartir completado. Confirma la remisión solo si has enviado el acta.'}
+ catch(e){if(e.name!=='AbortError')$('shareStatus').textContent='No se pudo compartir. Guarda el PDF y envíalo desde Archivos.'}
+};
+$('downloadPDF').onclick=()=>{
+ if(!preparedPdf)return;const url=URL.createObjectURL(preparedPdf),a=el('a');a.href=url;a.download=preparedPdf.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+};
+$('markSent').onclick=async()=>{
+ if(!current||current.state!=='ready'||reportMode!=='acta')return;
+ const record=current,previous=record.remittance;
+ if(previous){if(!confirm('¿Anular la confirmación local de remisión?'))return;delete record.remittance}
+ else{
+  const channel=prompt('Canal autorizado por el que has remitido el acta (WhatsApp, correo u otro):','WhatsApp');
+  if(channel===null||!channel.trim())return;
+  if(!confirm('¿Confirmas que has remitido esta versión del acta? No acredita recepción ni registro administrativo.'))return;
+  record.remittance={at:new Date().toISOString(),channel:channel.trim().slice(0,100)}
+ }
+ if(!await save()){if(previous)record.remittance=previous;else delete record.remittance;return}
+ if(current===record){refreshRemittance();refreshSectionHints()}
+};
