@@ -62,3 +62,6 @@ Refuerza la máscara de entrada con eventos input y keyup, sin depender de befor
 
 VERSIÓN 2.2.5 — MUNICIPIO IGN GEOJSON
 Sustituye consulta WFS XML por OGC API Features de unidades administrativas IGN. Selección por nationallevelname Municipio o 4thOrder y pertenencia puntual a Polygon/MultiPolygon con huecos. Mensaje de error específico. DGT independiente y sin cambios. No se ha podido confirmar respuesta real a consulta parametrizada desde el entorno; pendiente CORS y prueba móvil.
+
+VERSIÓN 2.2.6 — AVISOS Y ACTUACIONES
+Desplegable Aviso realizado: No, ninguno (predeterminado para nuevas inspecciones), Sí, verbalmente, Sí, por escrito, Sí, verbalmente y por escrito. Destinatario visible solo si se realizó aviso; referencia visible solo si fue escrito. Se conserva action como Otras actuaciones realizadas y el texto previo. Registros anteriores sin aviso estructurado se muestran como No consta (registro anterior), sin inferir su modalidad. Los campos complementarios ocultos no se imprimen; conservan sus valores si el usuario vuelve a seleccionar la modalidad. Sin cambio de IndexedDB. Prueba móvil pendiente.
