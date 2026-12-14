@@ -125,8 +125,8 @@ function dgtURL(g,radius,projected=false){
 function insideRing(p,ring){let inside=false;for(let i=0,k=ring.length-1;i<ring.length;k=i++){const [x,y]=ring[i],[a,b]=ring[k];if((y>p[1])!==(b>p[1])&&p[0]<(a-x)*(p[1]-y)/(b-y)+x)inside=!inside}return inside}
 function insideGeometry(p,g){const polygons=g?.type==='Polygon'?[g.coordinates]:g?.type==='MultiPolygon'?g.coordinates:[];return polygons.some(poly=>poly.length&&insideRing(p,poly[0])&&!poly.slice(1).some(ring=>insideRing(p,ring)))}
 function municipalityFromGeoJSON(data,g){const names=new Set();for(const f of data.features||[]){const p=f.properties||{};if(p.nationallevelname!=='Municipio'&&!/4thOrder\/?$/i.test(p.nationallevel||''))continue;if(typeof p.nameunit==='string'&&insideGeometry([g.lon,g.lat],f.geometry))names.add(p.nameunit.trim())}return names.size===1?[...names][0]:''}
-async function lookupMunicipality(g){
- const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+async function lookupMunicipalityIGN(g){
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);
  try{
  const e=0.00001;
  const params=new URLSearchParams({bbox:[g.lon-e,g.lat-e,g.lon+e,g.lat+e].join(','),limit:'50',f:'json'});
@@ -139,7 +139,37 @@ async function lookupMunicipality(g){
  return {name,error:name?'':'sin recinto municipal inequívoco'};
  }catch(e){return {name:'',error:e.name==='AbortError'?'tiempo agotado':e.message==='Failed to fetch'||e instanceof TypeError?'conexión no disponible':String(e.message).slice(0,100)}}finally{clearTimeout(t)}
 }
-function renderGPS(){gpsMessage('');$('townStatus').textContent='';$('gpsWide').hidden=true;let g=current.gps;$('coords').hidden=!g;$('coords').textContent=g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · precisión estimada ±${Math.round(g.accuracy)} m · ${fmt(g.at)}`:'';$('map').hidden=!g;if(g)$('map').href=`https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`}
+function cartoMunicipality(data){
+ const p=data?.type==='Feature'?data.properties:data;
+ const name=typeof p?.muni==='string'?p.muni.trim():'';
+ return name.length>0&&name.length<=100&&!/^(null|undefined|sin municipio)$/i.test(name)?name:'';
+}
+async function lookupMunicipality(g){
+ const primary=await lookupMunicipalityIGN(g);
+ if(primary.name)return {...primary,provider:'IGN'};
+ const params=new URLSearchParams({lon:String(g.lon),lat:String(g.lat)});
+ try{
+  const data=await lookupJSON('https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode?'+params,8000);
+  const name=cartoMunicipality(data);
+  if(name)return {name,provider:'CartoCiudad',error:''};
+  return {name:'',error:'IGN: '+primary.error+' · CartoCiudad: sin municipio'};
+ }catch(e){return {name:'',error:'IGN: '+primary.error+' · CartoCiudad: '+(e.name==='AbortError'?'tiempo agotado':e.message.startsWith('HTTP')?e.message:'conexión no disponible')}}
+}
+let townRequest=0;
+async function detectMunicipality(g,rid){
+ const token=++townRequest,town=form.elements.namedItem('town'),initial=town.value;
+ $('retryTown').hidden=true;
+ if(initial.trim()){$('townStatus').textContent='Municipio introducido conservado.';return}
+ $('townStatus').textContent='Detectando municipio…';
+ const {name,error,provider}=await lookupMunicipality(g);
+ if(token!==townRequest||current?.id!==rid||current.gps!==g)return;
+ if(town.value!==initial||town.value.trim()){$('townStatus').textContent='Municipio introducido conservado.';return}
+ if(!name){$('townStatus').textContent=error+'. Introducir manualmente o reintentar.';$('retryTown').hidden=false;return}
+ town.value=name;dirty();await save();
+ if(token===townRequest&&current?.id===rid&&current.gps===g)$('townStatus').textContent=provider==='CartoCiudad'?'CartoCiudad: municipio de dirección próxima. Comprobar.':'Municipio IGN: comprobar.';
+}
+$('retryTown').onclick=()=>{if(current?.gps&&navigator.onLine)detectMunicipality(current.gps,current.id);else $('townStatus').textContent='Sin conexión o GPS registrado.'};
+function renderGPS(){townRequest++;$('retryTown').hidden=!current.gps||!!form.elements.namedItem('town').value.trim();gpsMessage('');$('townStatus').textContent='';$('gpsWide').hidden=true;let g=current.gps;$('coords').hidden=!g;$('coords').textContent=g?`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · precisión estimada ±${Math.round(g.accuracy)} m · ${fmt(g.at)}`:'';$('map').hidden=!g;if(g)$('map').href=`https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`}
 function detectRoad(radius=100){
  if(!current||!navigator.geolocation){gpsMessage('GPS no disponible.');return}
  const rid=current.id,road=form.elements.namedItem('road'),pk=form.elements.namedItem('pk'),town=form.elements.namedItem('town'),source=form.elements.namedItem('pkSource');
@@ -151,7 +181,7 @@ function detectRoad(radius=100){
    current.gps=g;renderGPS();dirty();if(!await save())return;
    if(current?.id!==rid)return;
    if(!navigator.onLine){gpsMessage('GPS registrado. Sin conexión: introduce carretera y PK.');return}
-   $('townStatus').textContent='Consultando municipio IGN…';lookupMunicipality(g).then(async ({name,error})=>{if(current?.id!==rid||current.gps!==g)return;if(town.value!==initial[2]||town.value.trim()){$('townStatus').textContent='Municipio introducido conservado.';return}if(!name){$('townStatus').textContent='IGN: '+error+'. Introducir municipio manualmente.';return}town.value=name;dirty();await save();if(current?.id===rid&&current.gps===g)$('townStatus').textContent='Municipio IGN: comprobar.';});
+   detectMunicipality(g,rid);
    let point=null,diagnostics=[];
    gpsMessage('Consultando DGT…');
    for(const projected of [false,true]){

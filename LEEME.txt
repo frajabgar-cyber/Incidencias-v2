@@ -104,3 +104,6 @@ Elimina las ayudas visibles de procedencia DGT/IGN y formato del PK. Oculta el t
 
 VERSIÓN 2.6.2 — FILTRO DE CARRETERAS
 El filtro incluye siempre todas las carreteras habituales del selector de localización, aun sin inspecciones, más las otras carreteras presentes en registros locales. Comparación sin distinguir mayúsculas y minúsculas. Mantiene selección al refrescar y no cambia datos guardados. Pendiente comprobar iPhone.
+
+VERSIÓN 2.6.3 — DETECCIÓN MUNICIPAL
+IGN con límite de 5 s; respaldo CartoCiudad reverseGeocode (campo muni), 8 s, identificado como municipio de dirección próxima a comprobar. Reintento independiente con GPS almacenado; respeta municipio introducido. Sin cambios en DGT ni almacenamiento. Pendiente prueba móvil de disponibilidad/CORS.
