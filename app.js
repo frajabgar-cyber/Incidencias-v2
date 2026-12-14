@@ -55,7 +55,7 @@ function refreshCatalog(){
 }
 categoryInput.addEventListener('change',()=>{for(const option of categoryInput.querySelectorAll('[data-historical]'))if(!option.selected)option.remove();refreshCatalog()});
 
-let db, current=null, pending=Promise.resolve(), revision=0, timer, urls=[], busy=false;
+let db, current=null, pending=Promise.resolve(), revision=0, savedRevision=0, timer, urls=[], busy=false;
 const status=(s='')=>{$('status').textContent=s};
 const el=(tag,txt,cls)=>{let e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e};
 const btn=(txt,fn,cls='secondary')=>{let b=el('button',txt,cls);b.type='button';b.onclick=fn;return b};
@@ -83,13 +83,29 @@ form.addEventListener('change',refreshIdentity);
 
 function revoke(){urls.forEach(URL.revokeObjectURL);urls=[]}
 function objectURL(blob){const url=URL.createObjectURL(blob);urls.push(url);return url}
-function show(name){for(const x of ['home','editor','preview','settings'])$(x).hidden=x!==name;$('settingsOpen').hidden=name!=='home';document.body.classList.toggle('editing',name==='editor');window.scrollTo(0,0)}
+const ACTIVE_KEY='uce-incidencias-active-v1';
+let activeMemory=null;
+function readActive(){
+ for(const area of ['sessionStorage','localStorage']){try{const v=JSON.parse(window[area].getItem(ACTIVE_KEY)||'null');if(v&&typeof v.id==='string'&&v.id.length<=100)return v}catch(e){}}
+ return activeMemory;
+}
+function clearActive(){
+ activeMemory=null;for(const area of ['sessionStorage','localStorage']){try{window[area].removeItem(ACTIVE_KEY)}catch(e){}}
+}
+function rememberActive(view='editor',photoPending){
+ if(!current)return;
+ const prior=readActive(),sections=Array.from(form.querySelectorAll('.inspection-section')).map(x=>x.open);
+ const v={id:current.id,view,sections,photoPending:photoPending===undefined?!!(prior?.id===current.id&&prior.photoPending):!!photoPending};
+ activeMemory=v;for(const area of ['sessionStorage','localStorage']){try{window[area].setItem(ACTIVE_KEY,JSON.stringify(v))}catch(e){}}
+}
+function show(name){for(const x of ['home','editor','preview','settings'])$(x).hidden=x!==name;$('settingsOpen').hidden=name!=='home';document.body.classList.toggle('editing',name==='editor');if(name==='editor'||name==='preview')rememberActive(name);else clearActive();window.scrollTo(0,0)}
+for(const section of form.querySelectorAll('.inspection-section'))section.addEventListener('toggle',()=>{if(current&&!$('editor').hidden)rememberActive('editor')});
 function collect(){if(!current)return;refreshSectionHints();roadInput.value=normalizeRoad(roadInput.value);const pk=form.elements.namedItem('pk'),source=form.elements.namedItem('pkSource');if(pk.value.trim()&&!source.value)source.value='Introducción manual';for(const k of fields)current.data[k]=form.elements.namedItem(k).value;}
-function save(){clearTimeout(timer);if(!current)return Promise.resolve(true);collect();const r=structuredClone(current),rev=++revision;r.updated=new Date().toISOString();current.updated=r.updated;$('saveState').textContent='Guardando…';pending=pending.catch(()=>{}).then(()=>store(r)).then(()=>{if(rev===revision)$('saveState').textContent='✓ Guardado en este dispositivo';return true}).catch(e=>{status('No se pudo guardar: '+e.message+'. No cierres la página; libera espacio y vuelve a intentar.');$('saveState').textContent='Cambios sin guardar';return false});return pending}
+function save(){clearTimeout(timer);timer=null;if(!current)return Promise.resolve(true);collect();const r=structuredClone(current),rev=++revision;r.updated=new Date().toISOString();current.updated=r.updated;$('saveState').textContent='Guardando…';pending=pending.catch(()=>{}).then(()=>store(r)).then(()=>{savedRevision=rev;if(rev===revision)$('saveState').textContent='✓ Guardado en este dispositivo';return true}).catch(e=>{status('No se pudo guardar: '+e.message+'. No cierres la página; libera espacio y vuelve a intentar.');$('saveState').textContent='Cambios sin guardar';return false});return pending}
 function dirty(){if(!current)return;current.state='draft';delete current.remittance;refreshSectionHints();$('print').disabled=true;$('saveState').textContent='Cambios pendientes';clearTimeout(timer);timer=setTimeout(save,300)}
 async function home(){if(busy)return;if(current&&!(await save()))return;current=null;revoke();show('home');await renderList()}
 async function renderList(){const all=(await list()).sort((a,b)=>b.updated.localeCompare(a.updated));$('draftCount').textContent=all.filter(r=>r.state==='draft').length;$('readyCount').textContent=all.filter(r=>r.state==='ready'&&!r.remittance).length;$('sentCount').textContent=all.filter(r=>r.state==='ready'&&r.remittance).length;refreshRoadFilter(all);refreshBackupReminder(all.length);const filtered=filterRecords(all);$('resultsCount').textContent=filtered.length+' de '+all.length+' inspecciones';const root=$('records');root.replaceChildren();for(const r of filtered){const card=el('div',undefined,'record');const title=el('h3',undefined,'road-heading'),road=normalizeRoad(r.data.road)||'Sin carretera';const shield=el('span',road,'road-shield '+(/^AP?-\d+$/i.test(road)?'motorway':/^N-\d+[A-Z]?$/i.test(road)?'national':'other-road'));title.append(shield,el('span',r.data.pk?'PK '+r.data.pk:'Sin PK'));const tag=el('span',r.state==='ready'?(r.remittance?'Remitida · confirmación manual':'Preparada para revisión'):'Borrador','tag '+(r.state==='ready'?(r.remittance?'sent-tag':'ready-tag'):'draft-tag'));const shortRef=el('p',ref(r).slice(0,11).toUpperCase());shortRef.title=ref(r);card.append(title,el('p',r.data.category||'Sin tipo','record-category'),el('p',[r.data.town,r.data.date].filter(Boolean).join(' · ')),tag,shortRef);const row=el('div',undefined,'row');row.append(btn('Abrir',()=>edit(r)),btn('Nueva visita',()=>newVisit(r)),btn('Exportar',()=>exportRecords([r])),btn('Eliminar',async()=>{if(confirm('¿Eliminar esta inspección del dispositivo? Esta acción no se puede deshacer.')){await transaction('readwrite',s=>s.delete(r.id));await renderList()}},'danger'));if(r.parentId)card.append(el('p','Visita de seguimiento · '+('AL-'+r.parentId).slice(0,11).toUpperCase(),'muted'));card.append(row);root.append(card)}if(!root.children.length)root.append(el('p','No hay inspecciones que mostrar.','muted'))}
-async function edit(r){status();revoke();current=r;$('visitOrigin').hidden=!r.parentId;$('visitOrigin').textContent=r.parentId?'Visita de seguimiento de AL-'+r.parentId:'';restoreHistoricalCategory(r.data.category);form.reset();for(const k of fields)if(r.data[k]!==undefined)form.elements.namedItem(k).value=r.data[k];syncRoadChoice();if(r.data.notice===undefined)noticeInput.value='No consta (registro anterior)';refreshNotice();$('ref').textContent=ref(r).slice(0,11).toUpperCase();$('ref').title=ref(r);$('print').disabled=r.state!=='ready';renderGPS();renderPhotos();setupDetails(r);refreshCatalog();if(!r.data.roadType)suggestRoadType();else refreshZones();refreshSectionHints();show('editor');await save()}
+async function edit(r){status();revoke();current=r;$('photoStatus').textContent='';$('visitOrigin').hidden=!r.parentId;$('visitOrigin').textContent=r.parentId?'Visita de seguimiento de AL-'+r.parentId:'';restoreHistoricalCategory(r.data.category);form.reset();for(const k of fields)if(r.data[k]!==undefined)form.elements.namedItem(k).value=r.data[k];syncRoadChoice();if(r.data.notice===undefined)noticeInput.value='No consta (registro anterior)';refreshNotice();$('ref').textContent=ref(r).slice(0,11).toUpperCase();$('ref').title=ref(r);$('print').disabled=r.state!=='ready';renderGPS();renderPhotos();setupDetails(r);refreshCatalog();if(!r.data.roadType)suggestRoadType();else refreshZones();refreshSectionHints();show('editor');await save()}
 $('new').onclick=()=>edit({id:id(),state:'draft',created:new Date().toISOString(),updated:new Date().toISOString(),data:{date:dateLocal(),time:timeLocal(),inspector:getProfile(),notice:'No, ninguno'},gps:null,photos:[]});
 $('back').onclick=home;$('settingsOpen').onclick=()=>show('settings');$('settingsBack').onclick=home;$('search').oninput=()=>renderList().catch(e=>status(e.message));form.addEventListener('input',e=>{if(e.target.name)dirty()});form.addEventListener('change',e=>{if(e.target.name)dirty()});$('save').onclick=save;
 function parseDGT(data){
@@ -203,8 +219,30 @@ function detectRoad(radius=100){
 $('gps').onclick=()=>detectRoad(100);
 $('gpsWide').onclick=()=>detectRoad(500);
 function renderPhotos(){closePhoto();revoke();const root=$('photos');root.replaceChildren();for(const [i,p] of current.photos.entries()){let row=el('div',undefined,'photo'),im=el('img');im.src=objectURL(p.blob);im.alt='Fotografía '+(i+1);const zoom=btn('',()=>openPhoto(p,i),'photo-zoom');zoom.setAttribute('aria-label','Ampliar fotografía '+(i+1));zoom.append(im);let details=el('div');let l=el('label','Descripción '+(i+1)),t=el('textarea');t.rows=2;t.maxLength=1000;t.value=p.caption||'';t.oninput=()=>{p.caption=t.value;dirty()};l.append(t);const controls=el('div',undefined,'photo-controls'),up=btn('↑',()=>movePhoto(i,-1)),down=btn('↓',()=>movePhoto(i,1));up.disabled=i===0;down.disabled=i===current.photos.length-1;up.setAttribute('aria-label','Mover fotografía hacia arriba');down.setAttribute('aria-label','Mover fotografía hacia abajo');controls.append(up,down);details.append(l,el('p',fmt(p.added),'muted'),controls,btn('Eliminar foto',()=>{if(confirm('¿Eliminar esta fotografía?')){current.photos.splice(i,1);renderPhotos();dirty();save()}},'danger'));row.append(zoom,details);root.append(row)}}
-async function addPhotos(e){if(!current||busy)return;const files=Array.from(e.target.files);e.target.value='';busy=true;try{let count=0;for(const f of files){if(current.photos.length>=20){status('Límite piloto: 20 fotografías por inspección.');break}if(!f.type.startsWith('image/')||f.size>20*1024*1024){status('Se ha omitido un archivo no compatible o superior a 20 MB.');continue}current.photos.push({id:id(),name:f.name,blob:f,added:new Date().toISOString(),caption:''});count++}if(count){renderPhotos();dirty();await save()}}finally{busy=false}}
-$('camera').onchange=addPhotos;$('gallery').onchange=addPhotos;
+function beforePhoto(e){
+ if(!current||busy){e.preventDefault();return}
+ const rid=current.id;
+ if(timer!=null||savedRevision!==revision){
+  e.preventDefault();$('photoStatus').textContent='Guardando incidencia antes de abrir fotografías…';
+  save().then(ok=>{if(current?.id===rid)$('photoStatus').textContent=ok?'Incidencia guardada. Pulsa de nuevo Cámara o Galería.':'No se ha podido guardar. Inténtalo de nuevo.'});return
+ }
+ rememberActive('editor',true);$('photoStatus').textContent='';
+}
+async function addPhotos(e){
+ const target=readActive()?.id,files=Array.from(e.target.files||[]);e.target.value='';
+ if(!current)await appReady;
+ if(!current||busy||target!==current.id){if(files.length)status('No se pudo asociar la fotografía a la inspección. Abre la incidencia y vuelve a incorporarla.');return}
+ if(!files.length){rememberActive('editor',false);return}
+ busy=true;try{let count=0;for(const f of files){if(current.photos.length>=20){status('Límite piloto: 20 fotografías por inspección.');break}if(!f.type.startsWith('image/')||f.size>20*1024*1024){status('Se ha omitido un archivo no compatible o superior a 20 MB.');continue}current.photos.push({id:id(),name:f.name,blob:f,added:new Date().toISOString(),caption:''});count++}
+ if(count){renderPhotos();dirty();if(await save()){$('photoStatus').textContent='';rememberActive('editor',false)}else $('photoStatus').textContent='No se ha completado el guardado de las fotografías.'}
+ else rememberActive('editor',false);
+ }finally{busy=false}
+}
+for(const input of [$('camera'),$('gallery')]){
+ input.addEventListener('click',beforePhoto);
+ input.addEventListener('change',addPhotos);
+ input.addEventListener('cancel',()=>{if(current)rememberActive('editor',false)});
+}
 function normalizePK(value){const s=value.trim();if(/^\d{1,4}\+$/.test(s))return Number(s.slice(0,-1))+"+000";let m=s.match(/^(\d{1,4})\+(\d{1,3})$/);if(m)return `${Number(m[1])}+${m[2].padStart(3,'0')}`;m=s.match(/^(\d{1,4})[,.](\d{1,3})$/);if(m)return `${Number(m[1])}+${m[2].padEnd(3,'0')}`;if(/^\d{1,7}$/.test(s)){const digits=s.padStart(4,'0');return `${Number(digits.slice(0,-3))}+${digits.slice(-3)}`}return value}
 function maskPK(value){if(/^\d{3,6}$/.test(value))return value.slice(0,3)+'+'+value.slice(3);return value}
 const pkInput=form.elements.namedItem("pk");
@@ -315,8 +353,24 @@ const toDataURL=b=>new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(
 async function exportRecords(records,full=false){try{let out=[];for(const r of records){const photos=[];for(const p of r.photos){const {blob,...rest}=p;photos.push({...rest,dataURL:await toDataURL(blob)})}out.push({...r,photos})}const blob=new Blob([JSON.stringify({format:'uce-incidencias-v2',records:out})],{type:'application/json'});const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=`incidencias-${dateLocal()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);if(full){writeBackupPref('last',new Date().toISOString());writeBackupPref('snooze','');refreshBackupReminder(records.length)}status('Copia generada. Comprueba que se ha guardado fuera de la aplicación y custódiala adecuadamente.')}catch(e){status('Error de exportación: '+e.message)}}
 $('exportAll').onclick=async()=>exportRecords(await list(),true);
 $('importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>100*1024*1024)throw Error('Copia superior a 100 MB');const j=JSON.parse(await f.text());if(j.format!=='uce-incidencias-v2'||!Array.isArray(j.records)||j.records.length>1000)throw Error('Formato no válido');const existing=new Set((await list()).map(r=>r.id));let rows=[];for(const r of j.records){if(!r||typeof r.id!=='string'||!/^[a-f0-9-]{32,36}$/i.test(r.id)||!r.data||!Array.isArray(r.photos)||r.photos.length>20)throw Error('Registro no válido');if(existing.has(r.id))continue;const data={};for(const k of fields){if(r.data[k]!==undefined&&typeof r.data[k]!=='string')throw Error('Campo no válido');if(r.data[k]!==undefined)data[k]=r.data[k].slice(0,10000)}let photos=[];for(const p of r.photos){if(typeof p.dataURL!=='string'||!/^data:image\/[a-z0-9.+-]+;base64,/i.test(p.dataURL)||p.dataURL.length>28*1024*1024)throw Error('Fotografía no válida');const [h,b64]=p.dataURL.split(',');const raw=atob(b64),arr=Uint8Array.from(raw,c=>c.charCodeAt(0));photos.push({id:id(),name:String(p.name||''),caption:String(p.caption||'').slice(0,1000),added:String(p.added||''),blob:new Blob([arr],{type:h.slice(5,h.indexOf(';'))})})}let gps=null;if(r.gps&&Number.isFinite(r.gps.lat)&&Math.abs(r.gps.lat)<=90&&Number.isFinite(r.gps.lon)&&Math.abs(r.gps.lon)<=180&&Number.isFinite(r.gps.accuracy)&&r.gps.accuracy>=0)gps={lat:r.gps.lat,lon:r.gps.lon,accuracy:r.gps.accuracy,at:String(r.gps.at||'')};rows.push({id:r.id,state:'draft',data,photos,gps,...(typeof r.parentId==='string'&&/^[a-f0-9-]{32,36}$/i.test(r.parentId)?{parentId:r.parentId}:{}),created:new Date().toISOString(),updated:new Date().toISOString()});existing.add(r.id)}if(!confirm(`Importar ${rows.length} inspecciones como borradores, sin sobrescribir las existentes?`))return;await transaction('readwrite',s=>{for(const r of rows)s.add(r)});await renderList();status(`${rows.length} inspecciones importadas.`)}catch(err){status('No se ha importado la copia: '+err.message)}};
-function network(){$('network').textContent=navigator.onLine?'Con conexión':'Sin conexión'}window.addEventListener('online',network);window.addEventListener('offline',network);network();document.addEventListener('visibilitychange',()=>{if(document.hidden&&current)save()});
-(async()=>{try{db=await openDB();await renderList();$('new').disabled=false;if('serviceWorker'in navigator&&location.protocol!=='file:')configureUpdates().catch(e=>status('Caché offline no disponible: '+e.message))}catch(e){$('new').disabled=true;status('No se puede abrir el almacenamiento local: '+e.message)}})();
+function network(){$('network').textContent=navigator.onLine?'Con conexión':'Sin conexión'}window.addEventListener('online',network);window.addEventListener('offline',network);network();function persistOnSuspend(){if(current){rememberActive($('preview').hidden?'editor':'preview');save()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)persistOnSuspend()});window.addEventListener('pagehide',persistOnSuspend);
+const appReady=(async()=>{try{
+ db=await openDB();const previous=readActive();let recovered=false;
+ if(previous?.id){
+  const record=await transaction('readonly',s=>s.get(previous.id));
+  if(record){
+   await edit(record);const sections=Array.from(form.querySelectorAll('.inspection-section'));
+   if(Array.isArray(previous.sections))sections.forEach((section,i)=>section.open=!!previous.sections[i]);
+   if(previous.photoPending){const section=$('camera').closest('.inspection-section');if(section)section.open=true;$('photoStatus').textContent='Incidencia recuperada. Si la foto no se incorporó, repite la captura o añádela desde Galería.';rememberActive('editor',false)}
+   else if(previous.view==='preview'&&record.state==='ready'){preview()}
+   else rememberActive('editor',false);
+   recovered=true;
+  }else clearActive();
+ }
+ if(!recovered)await renderList();
+ $('new').disabled=false;if('serviceWorker'in navigator&&location.protocol!=='file:')configureUpdates().catch(e=>status('Caché offline no disponible: '+e.message))
+ }catch(e){$('new').disabled=true;status('No se puede abrir el almacenamiento local: '+e.message)}})();
 
 async function configureUpdates(){
  const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});

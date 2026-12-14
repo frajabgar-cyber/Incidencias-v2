@@ -107,3 +107,6 @@ El filtro incluye siempre todas las carreteras habituales del selector de locali
 
 VERSIÓN 2.6.3 — DETECCIÓN MUNICIPAL
 IGN con límite de 5 s; respaldo CartoCiudad reverseGeocode (campo muni), 8 s, identificado como municipio de dirección próxima a comprobar. Reintento independiente con GPS almacenado; respeta municipio introducido. Sin cambios en DGT ni almacenamiento. Pendiente prueba móvil de disponibilidad/CORS.
+
+VERSIÓN 2.6.4 — RECUPERACIÓN DE INSPECCIÓN AL USAR LA CÁMARA
+Recuerda la referencia de la inspección abierta y las secciones desplegadas; restaura desde IndexedDB al reiniciar. Antes de abrir cámara o galería exige que el último guardado esté completado (si hay cambios pendientes, solicita pulsar de nuevo). Guarda al suspender la página. Tras una interrupción de captura vuelve a Fotografías y avisa si hay que repetirla. No bloquea la orientación. Una foto no entregada por iOS no puede recuperarse desde la aplicación. Pendiente prueba en iPhone.
